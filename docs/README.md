@@ -14,24 +14,19 @@
 采集插件通过运行时 `ctx.inject(['sidebarActivityHub'], scope => ...)` 可选接入中控台。
 校验 `version === 1` 后调用 `registerSource(source)`，无需在 `package.json` 的 `dsh.client.inject` 中声明依赖。
 
-### 导航与来源操作
+### 计数与条目操作
 
-在移交会话导航前检查 `supportsNavigation === true`。
-旧版 v1 缺少该字段时，来源仍可上报实时活动，同时保留自己的导航入口。
+中控台管理标题和总数。来源通过 `items` 提供条目，通过 `onActivate` 和 `onContextMenu` 处理条目操作。
 
-- `ActivityItem.navigation` 仅在 `urgency: 'info'` 且值为 `true` 时生效。
-  导航行参与平铺与时间倒序，不计入实时数量，也不触发自动展开。
-  其他紧迫度照常计数。`current: true` 标出当前页面并设置 `aria-current="page"`，与浮层的 `active` 展开状态独立。
+- 每个普通条目计一次，`urgency: 'info'` 和 `interactive: false` 都参与计数。
+  带有效 `receipt` 的条目在计数后插回原位置，保持只读。
+  来源状态提示单独显示。
+- `current: true` 标出当前页面并设置 `aria-current="page"`，与浮层的 `active` 展开状态独立。
+  只有新出现的 `attention` 条目会按偏好触发自动展开。
 - `ActivitySource.onContextMenu(itemId, context)` 仅接收当前仍可交互的行，和点击一样使用 `ActivityActivateContext`。
   鼠标事件保留原坐标。Shift+F10 和菜单键对应的 `MouseEvent` 坐标均为零，来源可用 `rowElement` 定位。
   在窄轨中如需收起弹窗，由来源调用 `closePopover()`。
   未提供菜单的行保留浏览器默认行为。
-- `ActivitySource.renderHeaderAction(context)` 与 `renderOverlay` 一样作为独立 React 组件渲染，
-  接收 `ActivityOverlayContext`。
-  宽侧栏和窄轨弹窗按来源顺序在标题右侧显示操作。
-  按钮的样式、可访问名称、提示和事件由来源提供。
-  组件可以返回 `null`，也可通过 `keepMounted` 在无条目时保留新建入口。
-  每个组件单独隔离渲染错误。
 
 ### 来源交接与生命周期
 
@@ -55,7 +50,9 @@
 
 外部呈现插件（如「浮鲸传信」）可在校验 `version === 1` 后按特征检测使用以下可选成员，不改变既有采集源契约：
 
-- `feed`：只读快照源（`ActivityFeedSnapshot`），暴露经过排序与交接过滤后的当前条目列表（`rows`）和实时计数（`counts`）。
+- `feed` 提供只读快照 `ActivityFeedSnapshot`，包含排序和来源交接后的 `rows`、
+  待处理条目键 `attentionKeys` 及其更新标记 `attentionRevision`。
+  `rows` 包含回执，计算总数时应排除带 `receipt` 的条目。
   条目可选携带 `ActivityItem.sessionId`，便于呈现面区分当前会话与其他会话。
 - `activate(sourceId, itemId, context)`：由外部呈现面（`surface: 'overlay'`）转发点击至对应来源的 `onActivate`，
   复用该来源的 `renderOverlay` 与 `keepMounted` 机制。

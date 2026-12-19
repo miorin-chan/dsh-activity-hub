@@ -21,16 +21,16 @@ then open **Plugins → Add plugin** and select this directory (or install throu
   business accent for running tasks), while trailing tags identify each item's type.
 - Click an item to run the source plugin's action (open an anchored review overlay or jump to the owning session).
   Non-interactive rows (such as shared background jobs) stay read-only.
-- Sources can list idle sessions below live tasks and add actions such as **New session** beside the heading.
-  The current page is highlighted. Idle sessions stay accessible without increasing the activity count.
+- The heading shows one total across sources. Idle sessions and read-only items count once each.
+  Completion receipts stay in place briefly and are excluded from the total.
+- The current page is highlighted.
   To open a supported row menu, right-click the row or focus it and press Shift+F10 or the Menu key.
   The same controls are available in the collapsed sidebar's popover.
 - Open the plugin detail page (or its row in List Atlas) to configure **Hide when empty**, **Expand by default**,
   and **Auto-expand on attention items**.
 - When the sidebar collapses, on-demand sources such as background jobs disconnect.
   The rail keeps a button to reconnect even with **Hide when empty** enabled.
-  The count includes only live items.
-  When no items are live and a source is offline, only the icon appears.
+  If a source is loading or offline and there are no items to count, the rail shows only the icon.
   On narrow screens, a header shortcut appears while attention items are waiting.
 
 ## Limits
