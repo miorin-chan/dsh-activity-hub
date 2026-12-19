@@ -248,13 +248,17 @@ test('persists preferences and preserves defaults when storage fails', () => {
   }
   const store = plugin.createPreferencesStore()
   assert.deepEqual(store.getSnapshot(), {
-    hideWhenEmpty: true,
-    defaultExpanded: false,
+    hideWhenEmpty: false,
+    defaultExpanded: true,
     autoExpandAttention: true,
   })
-  assert.equal(store.set('hideWhenEmpty', false), true)
-  assert.equal(backing.get(plugin.PREF_KEYS.hideWhenEmpty), 'false')
-  assert.equal(store.getSnapshot().hideWhenEmpty, false)
+  assert.equal(store.set('hideWhenEmpty', true), true)
+  assert.equal(store.set('defaultExpanded', false), true)
+  assert.equal(store.set('autoExpandAttention', false), true)
+  assert.equal(backing.get(plugin.PREF_KEYS.hideWhenEmpty), 'true')
+  const restored = plugin.createPreferencesStore()
+  assert.deepEqual(restored.getSnapshot(), { hideWhenEmpty: true, defaultExpanded: false, autoExpandAttention: false })
+  restored.dispose()
   store.dispose()
 
   // Throwing localStorage returns false without mutating snapshot.
@@ -265,8 +269,8 @@ test('persists preferences and preserves defaults when storage fails', () => {
     },
   }
   const blocked = plugin.createPreferencesStore()
-  assert.equal(blocked.getSnapshot().hideWhenEmpty, true)
-  assert.equal(blocked.set('defaultExpanded', true), false)
-  assert.equal(blocked.getSnapshot().defaultExpanded, false)
+  assert.equal(blocked.getSnapshot().hideWhenEmpty, false)
+  assert.equal(blocked.set('defaultExpanded', false), false)
+  assert.equal(blocked.getSnapshot().defaultExpanded, true)
   blocked.dispose()
 })

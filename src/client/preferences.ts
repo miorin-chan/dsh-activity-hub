@@ -11,8 +11,8 @@ export type HubPreferences = Readonly<Record<PreferenceKey, boolean>>
 const STORAGE_KEYS = new Set<string>(Object.values(PREF_KEYS))
 
 const DEFAULTS: HubPreferences = {
-  hideWhenEmpty: true,
-  defaultExpanded: false,
+  hideWhenEmpty: false,
+  defaultExpanded: true,
   autoExpandAttention: true,
 }
 
