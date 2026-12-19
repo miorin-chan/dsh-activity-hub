@@ -16,15 +16,14 @@ export const STYLES = `
     padding: 0;
     list-style: none;
   }
-  .dah button {
+  .dah :where(.dah-heading, .dah-row, .dah-badge) {
     border: 0;
     background: transparent;
-    color: inherit;
     font: inherit;
     cursor: pointer;
     padding: 0;
   }
-  .dah button:disabled {
+  .dah :where(.dah-heading, .dah-row, .dah-badge):disabled {
     cursor: default;
   }
   .dah :focus-visible {

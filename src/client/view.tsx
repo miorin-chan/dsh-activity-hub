@@ -214,15 +214,16 @@ export function ActivityFooter({ hub, prefs, t, wide, initialExpanded, onExpande
     </div>}
   </>
 
-  return <section
-    ref={sectionRef}
-    className="dah"
-    data-wide={String(wide)}
-    data-list-clipped={listClipped ? '' : undefined}
-    aria-labelledby={headingId}
-  >
-    <style>{STYLES}</style>
-    {wide
+  return <>
+    <section
+      ref={sectionRef}
+      className="dah"
+      data-wide={String(wide)}
+      data-list-clipped={listClipped ? '' : undefined}
+      aria-labelledby={headingId}
+    >
+      <style>{STYLES}</style>
+      {wide
       ? <>
           <header className="dah-header">
             <h2 id={headingId}>
@@ -281,6 +282,7 @@ export function ActivityFooter({ hub, prefs, t, wide, initialExpanded, onExpande
             {listContent('popover')}
           </div>
         </>}
+    </section>
     {overlays}
-  </section>
+  </>
 }
