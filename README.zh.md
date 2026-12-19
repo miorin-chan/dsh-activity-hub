@@ -34,8 +34,7 @@
 
 ## 实拍截图
 
-![侧栏中控台平铺显示待审批、待回答、服务提案与后台任务](docs/assets/screenshots/main-light.png)
-
-[深色模式主图](docs/assets/screenshots/main-dark.png)
+<picture> <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/main-dark.png"> <img
+width="226" alt="侧栏中控台平铺显示待审批、待回答、服务提案与后台任务" src="docs/assets/screenshots/main-light.png"> </picture>
 
 [项目文档](docs/README.md)

@@ -41,8 +41,8 @@ then open **Plugins → Add plugin** and select this directory (or install throu
 
 ## Screenshots
 
-![Activity hub listing pending approvals, a question, a service proposal, and a running job](docs/assets/screenshots/main-en-light.png)
-
-[Dark mode](docs/assets/screenshots/main-en-dark.png)
+<picture> <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/main-en-dark.png"> <img
+width="226" alt="Activity hub listing pending approvals, a question, a service proposal, and a running job"
+src="docs/assets/screenshots/main-en-light.png"> </picture>
 
 [Project docs](docs/README.md)
