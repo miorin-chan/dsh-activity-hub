@@ -11,9 +11,29 @@
 并注册 `sidebar.footer.action`（`order: 90`）、`shell.overlay`（`order: 90`）、
 `conversation.session.header.utilities`（`order: 90`）与 `plugins.bundle.config`。
 
-采集插件不在 `package.json` 的 `dsh.client.inject` 中硬依赖本包，
-而是通过运行时 `ctx.inject(['sidebarActivityHub'], scope => ...)` 弱连接并校验 `version === 1` 后调
-用 `registerSource(source)`。
+采集插件通过运行时 `ctx.inject(['sidebarActivityHub'], scope => ...)` 可选接入中控台。
+校验 `version === 1` 后调用 `registerSource(source)`，无需在 `package.json` 的 `dsh.client.inject` 中声明依赖。
+
+### 导航与来源操作
+
+在移交会话导航前检查 `supportsNavigation === true`。
+旧版 v1 缺少该字段时，来源仍可上报实时活动，同时保留自己的导航入口。
+
+- `ActivityItem.navigation` 仅在 `urgency: 'info'` 且值为 `true` 时生效。
+  导航行参与平铺与时间倒序，不计入实时数量，也不触发自动展开。
+  其他紧迫度照常计数。`current: true` 标出当前页面并设置 `aria-current="page"`，与浮层的 `active` 展开状态独立。
+- `ActivitySource.onContextMenu(itemId, context)` 仅接收当前仍可交互的行，和点击一样使用 `ActivityActivateContext`。
+  鼠标事件保留原坐标。Shift+F10 和菜单键对应的 `MouseEvent` 坐标均为零，来源可用 `rowElement` 定位。
+  在窄轨中如需收起弹窗，由来源调用 `closePopover()`。
+  未提供菜单的行保留浏览器默认行为。
+- `ActivitySource.renderHeaderAction(context)` 与 `renderOverlay` 一样作为独立 React 组件渲染，
+  接收 `ActivityOverlayContext`。
+  宽侧栏和窄轨弹窗按来源顺序在标题右侧显示操作。
+  按钮的样式、可访问名称、提示和事件由来源提供。
+  组件可以返回 `null`，也可通过 `keepMounted` 在无条目时保留新建入口。
+  每个组件单独隔离渲染错误。
+
+### 来源交接与生命周期
 
 需要兼容旧采集源时，先检查 v1 的可选方法 `registerConditionalSource(source, suppressedBy)`。
 第二个参数是优先来源的 ID 数组。任一 ID 仍在注册表中（即使其列表为空）就暂停当前来源的订阅、显示和点击。
