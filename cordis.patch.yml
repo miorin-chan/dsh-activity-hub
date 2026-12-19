@@ -1,0 +1,5 @@
+# Activates the bundle. The Host half is inert; the Client half ships through
+# package.json `dsh.client` and carries Activity hub.
+- insert:
+    - id: dsh-activity-hub
+      name: '@miorin/dsh-activity-hub'
