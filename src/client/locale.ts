@@ -5,7 +5,7 @@ export const NS = 'dsh-activity-hub'
 export const LABELS = {
   en: {
     heading: 'Activity hub',
-    empty: 'No pending items or active tasks.',
+    empty: 'No activity',
     hideWhenEmpty: 'Hide when empty',
     hideWhenEmptyHint: 'Hide the sidebar section when there are no pending items, active tasks, or status notices.',
     expandByDefault: 'Expand by default',
@@ -16,7 +16,7 @@ export const LABELS = {
   },
   zh: {
     heading: '中控台',
-    empty: '当前没有待处理事项或运行中任务。',
+    empty: '暂无动态',
     hideWhenEmpty: '无内容时隐藏',
     hideWhenEmptyHint: '没有待处理请求、运行中任务或状态提示时隐藏侧栏中控台，不占底栏空间。',
     expandByDefault: '默认展开',
@@ -27,7 +27,7 @@ export const LABELS = {
   },
   ja: {
     heading: 'アクティビティハブ',
-    empty: '保留中の項目や実行中のタスクはありません。',
+    empty: '項目なし',
     hideWhenEmpty: '空のときは非表示',
     hideWhenEmptyHint: '保留中の項目、実行中のタスク、状態通知がないときにサイドバー領域を非表示にします。',
     expandByDefault: '既定で展開',
@@ -38,7 +38,7 @@ export const LABELS = {
   },
   de: {
     heading: 'Aktivitätszentrale',
-    empty: 'Keine ausstehenden Einträge oder aktiven Aufgaben.',
+    empty: 'Keine Einträge',
     hideWhenEmpty: 'Bei Leerstand ausblenden',
     hideWhenEmptyHint: 'Blendet den Bereich aus, wenn weder offene Einträge noch aktive Aufgaben oder Hinweise vorliegen.',
     expandByDefault: 'Standardmäßig ausgeklappt',
@@ -49,7 +49,7 @@ export const LABELS = {
   },
   es: {
     heading: 'Centro de actividad',
-    empty: 'No hay elementos pendientes ni tareas activas.',
+    empty: 'Sin actividad',
     hideWhenEmpty: 'Ocultar cuando esté vacío',
     hideWhenEmptyHint: 'Oculta la sección lateral cuando no haya solicitudes pendientes, tareas activas ni avisos.',
     expandByDefault: 'Expandir por defecto',
@@ -60,7 +60,7 @@ export const LABELS = {
   },
   fr: {
     heading: 'Centre d’activité',
-    empty: 'Aucun élément en attente ni tâche active.',
+    empty: 'Aucune activité',
     hideWhenEmpty: 'Masquer si vide',
     hideWhenEmptyHint: 'Masque la section latérale lorsqu’il n’y a ni demande en attente, ni tâche active, ni avis.',
     expandByDefault: 'Déplier par défaut',
@@ -71,7 +71,7 @@ export const LABELS = {
   },
   pt: {
     heading: 'Central de atividades',
-    empty: 'Nenhum item pendente ou tarefa ativa.',
+    empty: 'Sem atividade',
     hideWhenEmpty: 'Ocultar quando vazio',
     hideWhenEmptyHint: 'Oculta a seção lateral quando não houver itens pendentes, tarefas ativas ou avisos.',
     expandByDefault: 'Expandir por padrão',
@@ -82,7 +82,7 @@ export const LABELS = {
   },
   ru: {
     heading: 'Центр активности',
-    empty: 'Нет ожидающих действий или активных задач.',
+    empty: 'Нет событий',
     hideWhenEmpty: 'Скрывать, когда пусто',
     hideWhenEmptyHint: 'Скрывает раздел в боковой панели, пока нет ожидающих запросов, активных задач и уведомлений.',
     expandByDefault: 'Разворачивать по умолчанию',

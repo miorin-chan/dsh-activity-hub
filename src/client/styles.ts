@@ -4,6 +4,8 @@ export const STYLES = `
     flex-wrap: wrap;
   }
   .dah {
+    --dah-gutter: var(--dsh-sidebar-row-padding, 12px);
+    --dah-inset: var(--dsh-sidebar-paint-inset, 3px);
     flex: 0 0 100%;
     min-inline-size: 0;
     font-size: 14px;
@@ -11,19 +13,19 @@ export const STYLES = `
   .dah[data-wide="false"] {
     flex: none;
   }
-  .dah :is(h2, ul, li, p) {
+  .dah :where(h2, ul, li) {
     margin: 0;
     padding: 0;
     list-style: none;
   }
-  .dah :where(.dah-heading, .dah-row, .dah-badge) {
+  .dah :where(button) {
     border: 0;
     background: transparent;
     font: inherit;
     cursor: pointer;
     padding: 0;
   }
-  .dah :where(.dah-heading, .dah-row, .dah-badge):disabled {
+  .dah [aria-disabled="true"] {
     cursor: default;
   }
   .dah :focus-visible {
@@ -31,18 +33,20 @@ export const STYLES = `
     outline-offset: -2px;
   }
 
-  /* Disclosure header matching native sidebar section headers and dsh-background-jobs-sidebar. */
+  /* Keep the empty hint on the disclosure line, clear of the next footer action. */
   .dah-header {
     display: flex;
     align-items: center;
     block-size: 36px;
-    min-inline-size: 0;
+    gap: 8px;
+    padding-inline: calc(var(--dah-gutter) - 4px) var(--dah-gutter);
+    color: var(--dsw-alias-label-tertiary);
   }
   .dah-header h2 {
     display: flex;
+    flex-shrink: 0;
     min-inline-size: 0;
-    max-inline-size: calc(100% - var(--dsh-sidebar-row-padding, 12px) + 5px);
-    margin-inline-start: calc(var(--dsh-sidebar-row-padding, 12px) - 5px);
+    max-inline-size: 100%;
     font: inherit;
   }
   .dah-heading {
@@ -53,34 +57,40 @@ export const STYLES = `
     min-inline-size: 0;
     max-inline-size: 100%;
     block-size: 24px;
-    padding-inline-start: 4px;
     border-radius: 6px;
-    color: var(--dsw-alias-label-tertiary);
+    color: inherit;
     text-align: start;
     transition: color 100ms ease;
   }
   .dah-label-group {
+    padding-inline-start: 4px;
     display: inline-flex;
     align-items: baseline;
     gap: 6px;
     min-inline-size: 0;
     line-height: 20px;
   }
-  .dah-title {
-    flex: 0 1 auto;
+  .dah-title, .dah-empty, .dah-row-title, .dah-kind, .dah-source, .dah-meta {
     min-inline-size: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  .dah-empty {
+    margin-inline-start: auto;
+    font-size: 12px;
+    line-height: 18px;
+    text-align: end;
+  }
+  .dah-header:has(.dah-empty:not([hidden])) h2 { max-inline-size: 65%; }
   .dah-count {
     flex: none;
     font-variant-numeric: tabular-nums;
   }
-  .dah-count[data-tone="warn"] { color: var(--dsw-alias-state-warn-primary); }
-  .dah-count[data-tone="business"] { color: var(--dsw-alias-state-business-primary); }
-  .dah-count[data-tone="success"] { color: var(--dsw-alias-state-success-primary); }
-  .dah-count[data-tone="error"] { color: var(--dsw-alias-state-error-primary); }
+  .dah [data-tone="warn"] { color: var(--dsw-alias-state-warn-primary); }
+  .dah [data-tone="business"] { color: var(--dsw-alias-state-business-primary); }
+  .dah [data-tone="success"] { color: var(--dsw-alias-state-success-primary); }
+  .dah [data-tone="error"] { color: var(--dsw-alias-state-error-primary); }
   .dah-arrow {
     display: inline-grid;
     flex: none;
@@ -111,31 +121,27 @@ export const STYLES = `
     min-inline-size: 0;
     overflow: clip;
   }
-  .dah-list {
-    padding: 0 2px;
+  .dah-content {
     max-block-size: var(--dsh-activity-hub-list-limit, min(16rem, 32dvh));
     overflow: auto;
     overscroll-behavior: contain;
   }
-  .dah[data-list-clipped] .dah-list {
-    visibility: hidden;
+  .dah-list {
+    padding-inline: var(--dah-inset);
   }
 
   /* Flat 44px two-line item rows */
   .dah-row {
     display: flex;
     align-items: flex-start;
-    gap: 8px;
+    gap: var(--dsh-sidebar-label-gap, 6px);
     box-sizing: border-box;
     inline-size: 100%;
-    padding: 5px 6px;
-    border-radius: var(--dsw-radius-sm, 6px);
+    padding: 5px calc(var(--dah-gutter) - var(--dah-inset));
+    border-radius: var(--dsw-radius-md, 9px);
     color: var(--dsw-alias-label-primary);
     text-align: start;
     mask-image: var(--fade, none);
-  }
-  button.dah-row {
-    cursor: pointer;
   }
   .dah-row[aria-expanded="true"] {
     background: var(--dsw-alias-interactive-bg-hover);
@@ -147,86 +153,60 @@ export const STYLES = `
     flex: 0 0 6px;
     block-size: 6px;
     border-radius: 50%;
-    margin: 6px 3px 0;
-    background: var(--dsw-alias-label-caption);
+    margin: 6px 5px 0;
+    color: var(--dsw-alias-label-caption);
+    background: currentColor;
   }
-  .dah-dot[data-tone="warn"] { background: var(--dsw-alias-state-warn-primary); }
-  .dah-dot[data-tone="business"] { background: var(--dsw-alias-state-business-primary); }
-  .dah-dot[data-tone="success"] { background: var(--dsw-alias-state-success-primary); }
-  .dah-dot[data-tone="error"] { background: var(--dsw-alias-state-error-primary); }
 
   .dah-body {
     flex: 1;
     min-inline-size: 0;
     display: flex;
     flex-direction: column;
-    gap: 1px;
   }
-  .dah-top {
+  .dah-top, .dah-sub {
     display: flex;
     align-items: center;
     gap: 6px;
     min-inline-size: 0;
   }
-  .dah-row-title {
+  .dah-row-title, .dah-source {
     flex: 1;
-    min-inline-size: 0;
+  }
+  .dah-row-title {
     font-size: 13px;
     line-height: 18px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
   .dah-kind {
-    flex: none;
-    font-size: 10.5px;
+    max-inline-size: 40%;
+    font-size: 11px;
     line-height: 16px;
-    block-size: 16px;
     padding: 0 5px;
     border-radius: 4px;
     color: var(--dsw-alias-label-secondary);
     background: var(--dsw-alias-interactive-bg-hover);
-    border: 0.5px solid var(--dsw-alias-border-l2, var(--dsw-alias-border-l1));
   }
   .dah-sub {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 6px;
-    font-size: 11px;
+    font-size: 12px;
     line-height: 16px;
     color: var(--dsw-alias-label-tertiary);
-    min-inline-size: 0;
-  }
-  .dah-source {
-    flex: 1;
-    min-inline-size: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
   .dah-meta {
-    flex: none;
+    max-inline-size: 60%;
     font-variant-numeric: tabular-nums;
-    white-space: nowrap;
   }
   .dah-row[data-receipt] .dah-meta {
     color: color-mix(in srgb, var(--dah-result) 65%, var(--dsw-alias-label-primary));
   }
 
-  .dah-empty {
-    padding: 2px 12px 6px;
-    color: var(--dsw-alias-label-tertiary);
-    font-size: 12px;
-    line-height: 18px;
-  }
   .dah-statuses {
     display: flex;
     flex-direction: column;
     gap: 2px;
-    padding: 4px 12px 6px;
+    padding: 4px var(--dah-gutter) 6px;
+    overflow-wrap: anywhere;
     color: var(--dsw-alias-label-secondary);
-    font-size: 11.5px;
+    font-size: 12px;
     line-height: 16px;
   }
 
@@ -243,8 +223,6 @@ export const STYLES = `
     font-variant-numeric: tabular-nums;
     color: var(--dsw-alias-label-secondary);
   }
-  .dah-badge[data-tone="warn"] { color: var(--dsw-alias-state-warn-primary); }
-  .dah-badge[data-tone="business"] { color: var(--dsw-alias-state-business-primary); }
   .dah-popover[popover] {
     inset: auto auto 54px 56px;
     box-sizing: border-box;
@@ -256,7 +234,7 @@ export const STYLES = `
     border-radius: 14px;
     padding: 4px 6px 6px;
   }
-  .dah-popover[popover] .dah-list {
+  .dah-popover[popover] .dah-content {
     max-block-size: min(280px, 50dvh);
   }
 

@@ -19,6 +19,7 @@ assert.equal(registration.id, '@miorin/dsh-activity-hub')
 const stubPrimitives = {
   IconClockOutlineMedium: () => null,
   IconEyeOffOutlineMedium: () => null,
+  IconLayersOutlineMedium: () => null,
   IconPanelLeftOutlineMedium: () => null,
   IconTriangleRightFillRegular: () => null,
   Switch: () => null,

@@ -2,7 +2,7 @@ import { Component, useEffect, useId, useLayoutEffect, useRef, useState, useSync
 import type { ReactNode } from 'react'
 import type { Context } from '@deepseek-ai/cordis'
 import type { PanelInfo } from '@deepseek-ai/dsh-client-ui-layout/client'
-import { IconTriangleRightFillRegular, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
+import { IconLayersOutlineMedium, IconTriangleRightFillRegular, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { observeSidebarFooterSpace } from '@miorin/dsh-sidebar-anchors'
 import type { ActivityHubController, HubRow } from './hub.js'
@@ -14,13 +14,6 @@ import { STYLES } from './styles.js'
 type Common = PropsLocale<typeof NS> & {
   ctx: Context
   hub: ActivityHubController
-}
-
-function HubGlyph() {
-  return <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4">
-    <circle cx="8" cy="8" r="6" />
-    <path d="M8 4.2V8l2.9 1.7" strokeLinecap="round" />
-  </svg>
 }
 
 class OverlayBoundary extends Component<{ sourceId: string, children: ReactNode }, { crashed: boolean }> {
@@ -45,7 +38,7 @@ export function ActivityShortcut({ ctx, hub, t, overlay, usePanelInfo }: Common 
       title={label}
       onClick={() => ctx.layout.toggleSidebar()}
     >
-      <HubGlyph />
+      <IconLayersOutlineMedium size={16} />
       <span>{label}</span>
       {projection.attentionCount}
     </button>
@@ -136,10 +129,8 @@ export function ActivityFooter({ hub, prefs, t, wide, initialExpanded, onExpande
     }
   }, [projection.attentionKeys, settings.autoExpandAttention, onExpandedChange])
 
-  const shouldHide = settings.hideWhenEmpty
-    && projection.rows.length === 0
-    && !projection.keepMounted
-    && projection.statuses.length === 0
+  const empty = projection.rows.length === 0 && projection.statuses.length === 0
+  const shouldHide = settings.hideWhenEmpty && empty && !projection.keepMounted
 
   useLayoutEffect(() => {
     if (!wide || shouldHide || sectionRef.current === null) {
@@ -149,7 +140,7 @@ export function ActivityFooter({ hub, prefs, t, wide, initialExpanded, onExpande
     return observeSidebarFooterSpace(sectionRef.current, setListClipped, {
       limitProperty: '--dsh-activity-hub-list-limit',
       headerSelector: '.dah-header',
-      listSelector: '.dah-list',
+      listSelector: '.dah-content',
       rowHeight: 44,
       labelBottom: 23,
     })
@@ -196,66 +187,63 @@ export function ActivityFooter({ hub, prefs, t, wide, initialExpanded, onExpande
 
   const title = t('heading')
   const listExpanded = expanded && !listClipped
-  const listContent = (surface: 'sidebar' | 'popover') => <>
-    {projection.rows.length > 0
-      ? <ul className="dah-list" tabIndex={0} aria-labelledby={headingId}>
-          {projection.rows.map(row => <RowItem
-            key={row.key}
-            row={row}
-            surface={surface}
-            hub={hub}
-            closePopover={closePopover}
-            focusHeading={focusHeading}
-          />)}
-        </ul>
-      : projection.statuses.length === 0 && <p className="dah-empty">{t('empty')}</p>}
+  const label = <span className="dah-label-group">
+    <span className="dah-title">{title}</span>
+    <span className="dah-count" data-tone={projection.tone} aria-live="polite">{projection.total}</span>
+  </span>
+  const header = <header className="dah-header">
+    <h2 id={headingId}>
+      {wide ? <Tooltip label={title} side="right" onlyWhenClipped portal>
+        <button
+          ref={headingRef}
+          type="button"
+          className="dah-heading"
+          aria-expanded={listExpanded}
+          aria-controls={paneId}
+          aria-disabled={listClipped || undefined}
+          onClick={() => {
+            if (listClipped) return
+            onExpandedChange(!expanded)
+            setExpanded(!expanded)
+          }}
+        >
+          {label}
+          <span className="dah-arrow" aria-hidden="true"><IconTriangleRightFillRegular size={16} /></span>
+        </button>
+      </Tooltip> : label}
+    </h2>
+    {empty && <span id={paneId} className="dah-empty" hidden={wide && !listExpanded}>{t('empty')}</span>}
+  </header>
+  const listContent = !empty && <div className="dah-content" role="group" aria-labelledby={headingId} tabIndex={0}>
+    {projection.rows.length > 0 && <ul className="dah-list" aria-labelledby={headingId}>
+      {projection.rows.map(row => <RowItem
+        key={row.key}
+        row={row}
+        surface={wide ? 'sidebar' : 'popover'}
+        hub={hub}
+        closePopover={closePopover}
+        focusHeading={focusHeading}
+      />)}
+    </ul>}
     {projection.statuses.length > 0 && <div className="dah-statuses" role="status">
       {projection.statuses.map(notice => <span key={notice.sourceId}>{notice.message}</span>)}
     </div>}
-  </>
+  </div>
 
   return <>
     <section
       ref={sectionRef}
       className="dah"
       data-wide={String(wide)}
-      data-list-clipped={listClipped ? '' : undefined}
       aria-labelledby={headingId}
     >
       <style>{STYLES}</style>
       {wide
       ? <>
-          <header className="dah-header">
-            <h2 id={headingId}>
-              <Tooltip label={title} side="right" onlyWhenClipped portal>
-                <button
-                  ref={headingRef}
-                  type="button"
-                  className="dah-heading"
-                  aria-expanded={listExpanded}
-                  aria-controls={paneId}
-                  aria-disabled={listClipped || undefined}
-                  onClick={() => {
-                    if (listClipped) return
-                    const next = !expanded
-                    onExpandedChange(next)
-                    setExpanded(next)
-                  }}
-                >
-                  <span className="dah-label-group">
-                    <span className="dah-title">{title}</span>
-                    <span className="dah-count" data-tone={projection.tone} aria-live="polite">{projection.total}</span>
-                  </span>
-                  <span className="dah-arrow" aria-hidden="true">
-                    <IconTriangleRightFillRegular size={16} />
-                  </span>
-                </button>
-              </Tooltip>
-            </h2>
-          </header>
-          <div id={paneId} className="dah-pane" ref={el => { if (el !== null) el.inert = !listExpanded }}>
-            <div className="dah-clip">{listContent('sidebar')}</div>
-          </div>
+          {header}
+          {!empty && <div id={paneId} className="dah-pane" inert={!listExpanded}>
+            <div className="dah-clip">{listContent}</div>
+          </div>}
         </>
       : <>
           <button
@@ -267,19 +255,12 @@ export function ActivityFooter({ hub, prefs, t, wide, initialExpanded, onExpande
             title={title}
             popoverTarget={popoverId}
           >
-            <HubGlyph />
+            <IconLayersOutlineMedium size={16} />
             <span>{projection.total}</span>
           </button>
           <div id={popoverId} ref={popoverRef} className="dah-popover" popover="auto">
-            <header className="dah-header">
-              <h2 id={headingId}>
-                <span className="dah-label-group" style={{ paddingInlineStart: 4 }}>
-                  <span className="dah-title">{title}</span>
-                  <span className="dah-count" data-tone={projection.tone} aria-live="polite">{projection.total}</span>
-                </span>
-              </h2>
-            </header>
-            {listContent('popover')}
+            {header}
+            {listContent}
           </div>
         </>}
     </section>
