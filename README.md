@@ -39,4 +39,10 @@ then open **Plugins → Add plugin** and select this directory (or install throu
 - Disabling the plugin removes the sidebar section, shortcuts, and the `sidebarActivityHub` client service immediately
   without affecting native DSH panels.
 
+## Screenshots
+
+![Activity hub listing pending approvals, a question, a service proposal, and a running job](docs/assets/screenshots/main-en-light.png)
+
+[Dark mode](docs/assets/screenshots/main-en-dark.png)
+
 [Project docs](docs/README.md)

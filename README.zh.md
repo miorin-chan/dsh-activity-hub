@@ -32,4 +32,10 @@
 - 侧栏中控台本身不直接采集数据，需配合至少一个采集源插件使用。
 - 停用本插件会立即移除侧栏分区、快捷入口与 `sidebarActivityHub` 服务，不影响 DSH 原生功能。
 
+## 实拍截图
+
+![侧栏中控台平铺显示待审批、待回答、服务提案与后台任务](docs/assets/screenshots/main-light.png)
+
+[深色模式主图](docs/assets/screenshots/main-dark.png)
+
 [项目文档](docs/README.md)
