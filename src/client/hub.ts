@@ -1,11 +1,10 @@
-import type { ReactNode } from 'react'
 import {
+  defaultToneFor,
   isHostObservable,
   normalizeItem,
   normalizeStatus,
   type ActivityActivateContext,
   type ActivityItem,
-  type ActivityOverlayContext,
   type ActivitySource,
   type ActivitySourceStatus,
   type ActivitySurfaceState,
@@ -15,12 +14,7 @@ import {
   type SidebarActivityHubV1,
 } from './protocol.js'
 
-const URGENCY_RANK: Record<ActivityUrgency, number> = {
-  attention: 4,
-  warning: 3,
-  active: 2,
-  info: 1,
-}
+const URGENCY_RANK: Record<ActivityUrgency, number> = { attention: 4, warning: 3, active: 2, info: 1 }
 
 export interface HubRow {
   readonly key: string
@@ -29,23 +23,19 @@ export interface HubRow {
   readonly item: ActivityItem
 }
 
-export interface HubStatusNotice {
+interface HubStatusNotice {
   readonly sourceId: string
-  readonly phase: 'loading' | 'unavailable'
   readonly message: string
 }
 
-export interface HubOverlayEntry {
+interface HubOverlayEntry {
   readonly sourceId: string
-  readonly renderOverlay: (context: ActivityOverlayContext) => ReactNode
+  readonly renderOverlay: NonNullable<ActivitySource['renderOverlay']>
 }
 
-export interface HubProjection {
+interface HubProjection {
   readonly rows: readonly HubRow[]
   readonly total: number
-  readonly attentionCount: number
-  readonly warningCount: number
-  readonly activeCount: number
   readonly tone: ActivityTone
   readonly keepMounted: boolean
   readonly statuses: readonly HubStatusNotice[]
@@ -56,27 +46,11 @@ export interface HubProjection {
 interface RegisteredSource {
   readonly source: ActivitySource
   readonly order: number
-  readonly sequence: number
-  readonly subscribeWhen: 'always' | 'surface-visible'
   items: readonly ActivityItem[]
   status?: ActivitySourceStatus
   keepMounted: boolean
-  unsubItems?: () => void
-  unsubStatus?: () => void
-  unsubKeepMounted?: () => void
-}
-
-const EMPTY_PROJECTION: HubProjection = {
-  rows: [],
-  total: 0,
-  attentionCount: 0,
-  warningCount: 0,
-  activeCount: 0,
-  tone: 'neutral',
-  keepMounted: false,
-  statuses: [],
-  overlays: [],
-  attentionKeys: [],
+  stopFeed?: () => void
+  stopKeepMounted?: () => void
 }
 
 export interface ActivityHubController {
@@ -88,339 +62,197 @@ export interface ActivityHubController {
   dispose(): void
 }
 
-export function createActivityHub(): ActivityHubController {
-  let disposed = false
-  let sequence = 0
-  let surface: ActivitySurfaceState = { wide: false, popoverOpen: false, listVisible: false }
-  let projection: HubProjection = EMPTY_PROJECTION
+function normalizeItems(raw: unknown): ActivityItem[] {
+  if (!Array.isArray(raw)) return []
+  const items = new Map<string, ActivityItem>()
+  for (const candidate of raw) {
+    const item = normalizeItem(candidate)
+    if (item && !items.has(item.id)) items.set(item.id, item)
+  }
+  return [...items.values()]
+}
 
-  const sources = new Map<string, RegisteredSource>()
-  const orderMemory = new Map<string, number>()
-  const projectionListeners = new Set<() => void>()
-  const surfaceListeners = new Set<() => void>()
+function compareRows(a: HubRow, b: HubRow): number {
+  const time = a.item.timestamp - b.item.timestamp
+  return URGENCY_RANK[b.item.urgency] - URGENCY_RANK[a.item.urgency]
+    || (a.item.urgency === 'attention' ? time : -time)
+    || a.sourceOrder - b.sourceOrder
+    || a.key.localeCompare(b.key)
+}
 
-  const notifyProjection = (): void => {
-    for (const listener of projectionListeners) {
-      try {
-        listener()
-      } catch {
-        // Isolate subscriber errors so other surfaces keep updating.
-      }
+function project(entries: Iterable<RegisteredSource>, previous: readonly HubRow[]): HubProjection {
+  const rows: HubRow[] = []
+  const receipts: HubRow[] = []
+  const statuses: HubStatusNotice[] = []
+  const overlays: HubOverlayEntry[] = []
+  let keepMounted = false
+
+  // Stable sort preserves registration order for equally weighted notices and overlays.
+  for (const entry of [...entries].sort((a, b) => a.order - b.order)) {
+    const { source: { id: sourceId, renderOverlay }, status } = entry
+    keepMounted ||= entry.keepMounted
+    if (renderOverlay) overlays.push({ sourceId, renderOverlay })
+    if (status && status.phase !== 'ready' && status.message) statuses.push({ sourceId, message: status.message })
+    for (const item of entry.items) {
+      const row = { key: `${sourceId}:${item.id}`, sourceId, sourceOrder: entry.order, item }
+      if (item.receipt) receipts.push(row)
+      else rows.push(row)
     }
   }
 
-  const notifySurface = (): void => {
-    for (const listener of surfaceListeners) {
-      try {
-        listener()
-      } catch {
-        // Isolate collector surface listener errors.
-      }
-    }
+  rows.sort(compareRows)
+  const total = rows.length
+  const tone = defaultToneFor(rows[0]?.item.urgency ?? 'info')
+  const attentionKeys = rows.filter(row => row.item.urgency === 'attention').map(row => row.key)
+
+  // The last projection already records every position. Receipts never contribute to live counts.
+  if (receipts.length) {
+    const positions = new Map(previous.map((row, index) => [row.key, index]))
+    const position = (row: HubRow) => positions.get(row.key) ?? 0
+    receipts.sort((a, b) => position(a) - position(b))
+    for (const receipt of receipts) rows.splice(position(receipt), 0, receipt)
   }
+  return { rows, total, tone, attentionKeys, keepMounted, statuses, overlays }
+}
 
-  const safeReadItems = (source: ActivitySource): readonly ActivityItem[] => {
-    try {
-      const raw = source.items.getSnapshot()
-      if (!Array.isArray(raw)) return []
-      const seen = new Set<string>()
-      const valid: ActivityItem[] = []
-      for (const candidate of raw) {
-        const item = normalizeItem(candidate)
-        if (!item || seen.has(item.id)) continue
-        seen.add(item.id)
-        valid.push(item)
-      }
-      return valid
-    } catch {
-      return []
-    }
-  }
-
-  const safeReadStatus = (source: ActivitySource): ActivitySourceStatus | undefined => {
-    if (!source.status) return undefined
-    try {
-      return normalizeStatus(source.status.getSnapshot())
-    } catch {
-      return undefined
-    }
-  }
-
-  const safeReadKeepMounted = (source: ActivitySource): boolean => {
-    if (!source.keepMounted) return false
-    try {
-      return source.keepMounted.getSnapshot() === true
-    } catch {
-      return false
-    }
-  }
-
-  const rebuild = (): void => {
-    if (disposed) return
-
-    const normal: HubRow[] = []
-    const receipts: HubRow[] = []
-    const statuses: HubStatusNotice[] = []
-    const overlays: HubOverlayEntry[] = []
-    let keepMounted = false
-
-    const orderedEntries = [...sources.values()].sort((a, b) => a.order - b.order || a.sequence - b.sequence)
-    for (const entry of orderedEntries) {
-      if (entry.keepMounted) keepMounted = true
-      if (entry.source.renderOverlay) {
-        overlays.push({ sourceId: entry.source.id, renderOverlay: entry.source.renderOverlay })
-      }
-      if (entry.status && entry.status.phase !== 'ready' && entry.status.message) {
-        statuses.push({
-          sourceId: entry.source.id,
-          phase: entry.status.phase,
-          message: entry.status.message,
-        })
-      }
-      for (const item of entry.items) {
-        const row: HubRow = {
-          key: `${entry.source.id}:${item.id}`,
-          sourceId: entry.source.id,
-          sourceOrder: entry.order,
-          item,
-        }
-        if (item.receipt !== undefined) receipts.push(row)
-        else normal.push(row)
-      }
-    }
-
-    normal.sort((a, b) => {
-      const rankDiff = URGENCY_RANK[b.item.urgency] - URGENCY_RANK[a.item.urgency]
-      if (rankDiff !== 0) return rankDiff
-      if (a.item.urgency === 'attention') {
-        const timeDiff = a.item.timestamp - b.item.timestamp
-        if (timeDiff !== 0) return timeDiff
-      } else {
-        const timeDiff = b.item.timestamp - a.item.timestamp
-        if (timeDiff !== 0) return timeDiff
-      }
-      if (a.sourceOrder !== b.sourceOrder) return a.sourceOrder - b.sourceOrder
-      return a.key.localeCompare(b.key)
-    })
-
-    // Pin receipt rows near their previous slot so settled rows never jump while fading out.
-    const rows = [...normal]
-    const orderedReceipts = [...receipts].sort((a, b) => (orderMemory.get(a.key) ?? 0) - (orderMemory.get(b.key) ?? 0))
-    for (const receiptRow of orderedReceipts) {
-      const remembered = orderMemory.get(receiptRow.key)
-      const insertAt = remembered === undefined ? 0 : Math.min(remembered, rows.length)
-      rows.splice(insertAt, 0, receiptRow)
-    }
-
-    const nextKeys = new Set<string>()
-    rows.forEach((row, index) => {
-      orderMemory.set(row.key, index)
-      nextKeys.add(row.key)
-    })
-    for (const known of [...orderMemory.keys()]) {
-      if (!nextKeys.has(known)) orderMemory.delete(known)
-    }
-
-    let attentionCount = 0
-    let warningCount = 0
-    let activeCount = 0
-    const attentionKeys: string[] = []
-    for (const row of normal) {
-      if (row.item.urgency === 'attention') {
-        attentionCount += 1
-        attentionKeys.push(row.key)
-      } else if (row.item.urgency === 'warning') {
-        warningCount += 1
-      } else if (row.item.urgency === 'active') {
-        activeCount += 1
-      }
-    }
-
-    const tone: ActivityTone = (attentionCount > 0 || warningCount > 0)
-      ? 'warn'
-      : activeCount > 0
-        ? 'business'
-        : 'neutral'
-
-    projection = {
-      rows,
-      total: normal.length,
-      attentionCount,
-      warningCount,
-      activeCount,
-      tone,
-      keepMounted,
-      statuses,
-      overlays,
-      attentionKeys,
-    }
-    notifyProjection()
-  }
-
-  const detachFeed = (entry: RegisteredSource): void => {
-    try { entry.unsubItems?.() } catch { /* ignore teardown failure */ }
-    try { entry.unsubStatus?.() } catch { /* ignore teardown failure */ }
-    entry.unsubItems = undefined
-    entry.unsubStatus = undefined
-    entry.items = []
-    entry.status = undefined
-  }
-
-  const attachFeed = (entry: RegisteredSource): void => {
-    if (entry.unsubItems !== undefined) return
-    entry.items = safeReadItems(entry.source)
-    entry.status = safeReadStatus(entry.source)
-    try {
-      entry.unsubItems = entry.source.items.subscribe(() => {
-        if (disposed || sources.get(entry.source.id) !== entry) return
-        entry.items = safeReadItems(entry.source)
-        rebuild()
-      })
-    } catch {
-      entry.items = []
-    }
-    if (entry.source.status) {
-      try {
-        entry.unsubStatus = entry.source.status.subscribe(() => {
-          if (disposed || sources.get(entry.source.id) !== entry) return
-          entry.status = safeReadStatus(entry.source)
-          rebuild()
-        })
-      } catch {
-        entry.status = undefined
-      }
-    }
-  }
-
-  const syncFeedVisibility = (entry: RegisteredSource): void => {
-    const shouldAttach = entry.subscribeWhen === 'always' || surface.listVisible
-    if (shouldAttach) attachFeed(entry)
-    else detachFeed(entry)
-  }
-
-  const detachEntry = (entry: RegisteredSource): void => {
-    detachFeed(entry)
-    try { entry.unsubKeepMounted?.() } catch { /* ignore teardown failure */ }
-    entry.unsubKeepMounted = undefined
-    entry.keepMounted = false
-  }
-
-  const updateSurface = (nextWide: boolean, nextPopoverOpen: boolean): void => {
-    if (disposed) return
-    const nextListVisible = nextWide || nextPopoverOpen
-    if (
-      surface.wide === nextWide
-      && surface.popoverOpen === nextPopoverOpen
-      && surface.listVisible === nextListVisible
-    ) {
-      return
-    }
-    const visibilityChanged = surface.listVisible !== nextListVisible
-    surface = { wide: nextWide, popoverOpen: nextPopoverOpen, listVisible: nextListVisible }
-    notifySurface()
-    if (visibilityChanged) {
-      for (const entry of sources.values()) {
-        if (entry.subscribeWhen === 'surface-visible') syncFeedVisibility(entry)
-      }
-      rebuild()
-    }
-  }
-
-  const surfaceObservable: ReadableSource<ActivitySurfaceState> = {
-    getSnapshot: () => surface,
+function observable<T>(getSnapshot: () => T) {
+  const listeners = new Set<() => void>()
+  const source: ReadableSource<T> = {
+    getSnapshot,
     subscribe(listener) {
-      surfaceListeners.add(listener)
-      return () => { surfaceListeners.delete(listener) }
+      listeners.add(listener)
+      return () => { listeners.delete(listener) }
     },
+  }
+  return {
+    source,
+    notify() {
+      for (const listener of listeners) {
+        try { listener() } catch { /* A collector must not interrupt other listeners. */ }
+      }
+    },
+    clear: () => listeners.clear(),
+  }
+}
+
+/** Subscribe before sampling. Ignore synchronous setup events and late callbacks after teardown. */
+function watch<T>(source: ReadableSource<T>, update: (value: T | undefined) => void, notify: () => void) {
+  let active = false
+  const read = () => {
+    try { update(source.getSnapshot()) } catch { update(undefined) }
+  }
+  let stop: () => void
+  try {
+    stop = source.subscribe(() => {
+      if (!active) return
+      read()
+      notify()
+    })
+  } catch {
+    update(undefined)
+    return
+  }
+  read()
+  active = true
+  return () => {
+    active = false
+    try { stop() } catch { /* Finish detaching other streams even if one fails. */ }
+  }
+}
+
+export function createActivityHub(): ActivityHubController {
+  const sources = new Map<string, RegisteredSource>()
+  let disposed = false
+  let surface: ActivitySurfaceState = { wide: false, popoverOpen: false, listVisible: false }
+  let projection = project([], [])
+  const views = observable(() => projection)
+  const surfaces = observable(() => surface)
+
+  function rebuild() {
+    if (disposed) return
+    projection = project(sources.values(), projection.rows)
+    views.notify()
+  }
+
+  function attachFeed(entry: RegisteredSource) {
+    if (entry.stopFeed) return
+    const { items, status } = entry.source
+    const stopItems = watch(items, value => { entry.items = normalizeItems(value) }, rebuild)
+    const stopStatus = status && watch(status, value => { entry.status = normalizeStatus(value) }, rebuild)
+    entry.stopFeed = () => {
+      stopItems?.()
+      stopStatus?.()
+      entry.items = []
+      entry.status = undefined
+      entry.stopFeed = undefined
+    }
+  }
+
+  function detach(entry: RegisteredSource) {
+    sources.delete(entry.source.id)
+    entry.stopFeed?.()
+    entry.stopKeepMounted?.()
+  }
+
+  function updateSurface(wide: boolean, popoverOpen: boolean) {
+    if (disposed || (surface.wide === wide && surface.popoverOpen === popoverOpen)) return
+    const wasVisible = surface.listVisible
+    surface = { wide, popoverOpen, listVisible: wide || popoverOpen }
+    surfaces.notify()
+    if (wasVisible === surface.listVisible) return
+    for (const entry of sources.values()) {
+      if (entry.source.subscribeWhen !== 'surface-visible') continue
+      if (surface.listVisible) attachFeed(entry)
+      else entry.stopFeed?.()
+    }
+    rebuild()
   }
 
   const api: SidebarActivityHubV1 = {
     version: 1,
-    surface: surfaceObservable,
+    surface: surfaces.source,
     registerSource(source) {
-      if (disposed) return () => {}
-      if (!source || typeof source.id !== 'string' || source.id.trim() === '' || !isHostObservable(source.items)) {
-        return () => {}
-      }
-      if (source.status !== undefined && !isHostObservable(source.status)) return () => {}
-      if (source.keepMounted !== undefined && !isHostObservable(source.keepMounted)) return () => {}
+      if (disposed || typeof source?.id !== 'string' || !source.id.trim() || !isHostObservable(source.items)
+        || (source.status !== undefined && !isHostObservable(source.status))
+        || (source.keepMounted !== undefined && !isHostObservable(source.keepMounted))) return () => {}
 
       const existing = sources.get(source.id)
-      if (existing) {
-        detachEntry(existing)
-        sources.delete(source.id)
-      }
-
+      if (existing) detach(existing)
       const entry: RegisteredSource = {
         source,
         order: typeof source.order === 'number' && Number.isFinite(source.order) ? source.order : 100,
-        sequence: ++sequence,
-        subscribeWhen: source.subscribeWhen === 'surface-visible' ? 'surface-visible' : 'always',
         items: [],
-        keepMounted: safeReadKeepMounted(source),
+        keepMounted: false,
       }
       sources.set(source.id, entry)
-
+      // Overlays can outlive the visible feed, so their lifetime is the registration's.
       if (source.keepMounted) {
-        try {
-          entry.unsubKeepMounted = source.keepMounted.subscribe(() => {
-            if (disposed || sources.get(source.id) !== entry) return
-            entry.keepMounted = safeReadKeepMounted(source)
-            rebuild()
-          })
-        } catch {
-          entry.keepMounted = false
-        }
+        entry.stopKeepMounted = watch(source.keepMounted, value => { entry.keepMounted = value === true }, rebuild)
       }
-
-      syncFeedVisibility(entry)
+      if (source.subscribeWhen !== 'surface-visible' || surface.listVisible) attachFeed(entry)
       rebuild()
-
-      let active = true
       return () => {
-        if (!active) return
-        active = false
-        if (sources.get(source.id) === entry) {
-          detachEntry(entry)
-          sources.delete(source.id)
-          rebuild()
-        }
+        if (sources.get(source.id) !== entry) return
+        detach(entry)
+        rebuild()
       }
-    },
-  }
-
-  const projectionObservable: ReadableSource<HubProjection> = {
-    getSnapshot: () => projection,
-    subscribe(listener) {
-      projectionListeners.add(listener)
-      return () => { projectionListeners.delete(listener) }
     },
   }
 
   return {
     api,
-    projection: projectionObservable,
-    setWide: wide => updateSurface(wide, wide ? false : surface.popoverOpen),
+    projection: views.source,
+    setWide: wide => updateSurface(wide, !wide && surface.popoverOpen),
     setPopoverOpen: open => updateSurface(surface.wide, open),
     activate(sourceId, itemId, context) {
-      if (disposed) return
-      const entry = sources.get(sourceId)
-      if (!entry?.source.onActivate) return
-      try {
-        entry.source.onActivate(itemId, context)
-      } catch {
-        // Isolate collector click errors from the hub container.
-      }
+      try { sources.get(sourceId)?.source.onActivate?.(itemId, context) } catch { /* Isolate collector errors. */ }
     },
     dispose() {
-      if (disposed) return
       disposed = true
-      for (const entry of sources.values()) detachEntry(entry)
-      sources.clear()
-      orderMemory.clear()
-      projection = EMPTY_PROJECTION
-      projectionListeners.clear()
-      surfaceListeners.clear()
+      for (const entry of sources.values()) detach(entry)
+      projection = project([], [])
+      views.clear()
+      surfaces.clear()
     },
   }
 }

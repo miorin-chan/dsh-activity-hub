@@ -15,64 +15,44 @@ import type { PreferenceKey, PreferencesStore } from './preferences.js'
 const CONFIG_SLOT = 'plugins.bundle.config'
 const PACKAGE_NAME = `@miorin/${NS}`
 
+const SETTINGS = [
+  { key: 'hideWhenEmpty', label: 'hideWhenEmpty', Icon: IconEyeOffOutlineMedium, marker: 'hide-empty' },
+  { key: 'defaultExpanded', label: 'expandByDefault', Icon: IconPanelLeftOutlineMedium, marker: 'default-expanded' },
+  { key: 'autoExpandAttention', label: 'autoExpandAttention', Icon: IconClockOutlineMedium, marker: 'auto-attention' },
+] as const
+
 function HubSettings({ t, store }: PropsLocale<typeof NS> & { store: PreferencesStore }) {
   const prefs = useSyncExternalStore(store.subscribe, store.getSnapshot)
   const [failedKey, setFailedKey] = useState<PreferenceKey | null>(null)
-  const hideId = useId()
-  const expandId = useId()
-  const attentionId = useId()
+  const id = useId()
+  const heading = t('heading')
 
   const toggle = (key: PreferenceKey, next: boolean): void => {
     if (store.set(key, next)) setFailedKey(current => current === key ? null : current)
     else setFailedKey(key)
   }
 
-  return <KnobsPanel scope={PACKAGE_NAME} heading={t('heading')}>
-    <KnobRow
-      data-dsh-hub-hide-empty=""
-      icon={<IconEyeOffOutlineMedium size={16} />}
-      title={t('hideWhenEmpty')}
-      onTitleClick={() => toggle('hideWhenEmpty', !prefs.hideWhenEmpty)}
-      description={t('hideWhenEmptyHint')}
-      descriptionId={hideId}
-      feedback={failedKey === 'hideWhenEmpty' ? { text: t('saveFailed'), tone: 'alert' } : undefined}
-      control={<Switch
-        label={`${t('heading')} · ${t('hideWhenEmpty')}`}
-        checked={prefs.hideWhenEmpty}
-        onChange={next => toggle('hideWhenEmpty', next)}
-        describedBy={hideId}
-      />}
-    />
-    <KnobRow
-      data-dsh-hub-default-expanded=""
-      icon={<IconPanelLeftOutlineMedium size={16} />}
-      title={t('expandByDefault')}
-      onTitleClick={() => toggle('defaultExpanded', !prefs.defaultExpanded)}
-      description={t('expandByDefaultHint')}
-      descriptionId={expandId}
-      feedback={failedKey === 'defaultExpanded' ? { text: t('saveFailed'), tone: 'alert' } : undefined}
-      control={<Switch
-        label={`${t('heading')} · ${t('expandByDefault')}`}
-        checked={prefs.defaultExpanded}
-        onChange={next => toggle('defaultExpanded', next)}
-        describedBy={expandId}
-      />}
-    />
-    <KnobRow
-      data-dsh-hub-auto-attention=""
-      icon={<IconClockOutlineMedium size={16} />}
-      title={t('autoExpandAttention')}
-      onTitleClick={() => toggle('autoExpandAttention', !prefs.autoExpandAttention)}
-      description={t('autoExpandAttentionHint')}
-      descriptionId={attentionId}
-      feedback={failedKey === 'autoExpandAttention' ? { text: t('saveFailed'), tone: 'alert' } : undefined}
-      control={<Switch
-        label={`${t('heading')} · ${t('autoExpandAttention')}`}
-        checked={prefs.autoExpandAttention}
-        onChange={next => toggle('autoExpandAttention', next)}
-        describedBy={attentionId}
-      />}
-    />
+  return <KnobsPanel scope={PACKAGE_NAME} heading={heading}>
+    {SETTINGS.map(({ key, label, Icon, marker }) => {
+      const title = t(label)
+      const descriptionId = `${id}-${key}`
+      return <KnobRow
+        key={key}
+        {...{ [`data-dsh-hub-${marker}`]: '' }}
+        icon={<Icon size={16} />}
+        title={title}
+        onTitleClick={() => toggle(key, !prefs[key])}
+        description={t(`${label}Hint`)}
+        descriptionId={descriptionId}
+        feedback={failedKey === key ? { text: t('saveFailed'), tone: 'alert' } : undefined}
+        control={<Switch
+          label={`${heading} · ${title}`}
+          checked={prefs[key]}
+          onChange={next => toggle(key, next)}
+          describedBy={descriptionId}
+        />}
+      />
+    })}
   </KnobsPanel>
 }
 

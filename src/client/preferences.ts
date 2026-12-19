@@ -6,13 +6,9 @@ export const PREF_KEYS = {
   autoExpandAttention: 'dsh.activity-hub.auto-expand-attention.v1',
 } as const
 
-export interface HubPreferences {
-  readonly hideWhenEmpty: boolean
-  readonly defaultExpanded: boolean
-  readonly autoExpandAttention: boolean
-}
-
-export type PreferenceKey = keyof HubPreferences
+export type PreferenceKey = keyof typeof PREF_KEYS
+export type HubPreferences = Readonly<Record<PreferenceKey, boolean>>
+const STORAGE_KEYS = new Set<string>(Object.values(PREF_KEYS))
 
 const DEFAULTS: HubPreferences = {
   hideWhenEmpty: true,
@@ -20,22 +16,20 @@ const DEFAULTS: HubPreferences = {
   autoExpandAttention: true,
 }
 
-function readBoolean(key: string, fallback: boolean): boolean {
+function readBoolean(key: PreferenceKey): boolean {
   try {
-    const raw = window.localStorage.getItem(key)
+    const raw = window.localStorage.getItem(PREF_KEYS[key])
     if (raw === 'true') return true
     if (raw === 'false') return false
-    return fallback
-  } catch {
-    return fallback
-  }
+  } catch { /* Storage may be disabled. */ }
+  return DEFAULTS[key]
 }
 
 export function readPreferences(): HubPreferences {
   return {
-    hideWhenEmpty: readBoolean(PREF_KEYS.hideWhenEmpty, DEFAULTS.hideWhenEmpty),
-    defaultExpanded: readBoolean(PREF_KEYS.defaultExpanded, DEFAULTS.defaultExpanded),
-    autoExpandAttention: readBoolean(PREF_KEYS.autoExpandAttention, DEFAULTS.autoExpandAttention),
+    hideWhenEmpty: readBoolean('hideWhenEmpty'),
+    defaultExpanded: readBoolean('defaultExpanded'),
+    autoExpandAttention: readBoolean('autoExpandAttention'),
   }
 }
 
@@ -53,9 +47,7 @@ export function createPreferencesStore(): PreferencesStore {
   }
 
   const onStorage = (event: StorageEvent): void => {
-    if (event.key !== null && !Object.values(PREF_KEYS).includes(event.key as typeof PREF_KEYS[PreferenceKey])) {
-      return
-    }
+    if (event.key !== null && !STORAGE_KEYS.has(event.key)) return
     const next = readPreferences()
     if (
       next.hideWhenEmpty === snapshot.hideWhenEmpty
@@ -68,9 +60,7 @@ export function createPreferencesStore(): PreferencesStore {
     notify()
   }
 
-  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-    window.addEventListener('storage', onStorage)
-  }
+  globalThis.window?.addEventListener?.('storage', onStorage)
 
   return {
     getSnapshot: () => snapshot,
@@ -91,9 +81,7 @@ export function createPreferencesStore(): PreferencesStore {
       return true
     },
     dispose() {
-      if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
-        window.removeEventListener('storage', onStorage)
-      }
+      globalThis.window?.removeEventListener?.('storage', onStorage)
       listeners.clear()
     },
   }

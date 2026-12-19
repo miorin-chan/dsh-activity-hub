@@ -45,7 +45,6 @@ export function apply(ctx: Context): void {
     order: 90,
     locale: NS,
   }, ({ wide, t }) => createElement(ActivityFooter, {
-    ctx,
     hub,
     prefs,
     wide,

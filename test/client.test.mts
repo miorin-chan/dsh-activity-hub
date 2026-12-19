@@ -1,18 +1,20 @@
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { test } from 'node:test'
+import type { ActivityActivateContext, ActivityItem, ActivitySourceStatus } from '../src/client/protocol.js'
 
 const require = createRequire(import.meta.url)
 
-let registration: { id: string, factory: (req: (id: string) => unknown) => Record<string, unknown> } | undefined
+type Client = typeof import('../src/client/index.js')
+type Registration = { id: string, factory: (req: (id: string) => unknown) => Client }
+let registration: Registration | undefined
 ;(globalThis as Record<string, unknown>).window = {
   __ModuleLoader__: {
-    load(entry: { id: string, factory: (req: (id: string) => unknown) => Record<string, unknown> }) {
-      registration = entry
-    },
+    load(entry: Registration) { registration = entry },
   },
 }
-await import('../client.js')
+const bundle = '../client.js'
+await import(bundle)
 assert.ok(registration)
 assert.equal(registration.id, '@miorin/dsh-activity-hub')
 
@@ -29,44 +31,7 @@ const stubPrimitives = {
 const plugin = registration.factory(id => {
   if (id === '@deepseek-ai/dsh-client-ui-primitives') return stubPrimitives
   return require(id)
-}) as {
-  inject: string[]
-  apply: (ctx: unknown) => void
-  ACTIVITY_HUB_SERVICE: string
-  isActivityHubV1: (value: unknown) => boolean
-  createActivityHub: () => {
-    api: {
-      version: 1
-      surface: { getSnapshot: () => { wide: boolean, popoverOpen: boolean, listVisible: boolean }, subscribe: (fn: () => void) => () => void }
-      registerSource: (source: unknown) => () => void
-    }
-    projection: {
-      getSnapshot: () => {
-        rows: { key: string, sourceId: string, item: Record<string, unknown> }[]
-        total: number
-        attentionCount: number
-        warningCount: number
-        activeCount: number
-        tone: string
-        keepMounted: boolean
-        statuses: { sourceId: string, phase: string, message: string }[]
-        overlays: { sourceId: string }[]
-      }
-      subscribe: (fn: () => void) => () => void
-    }
-    setWide: (wide: boolean) => void
-    setPopoverOpen: (open: boolean) => void
-    activate: (sourceId: string, itemId: string, ctx: unknown) => void
-    dispose: () => void
-  }
-  createPreferencesStore: () => {
-    getSnapshot: () => { hideWhenEmpty: boolean, defaultExpanded: boolean, autoExpandAttention: boolean }
-    subscribe: (fn: () => void) => () => void
-    set: (key: string, value: boolean) => boolean
-    dispose: () => void
-  }
-  PREF_KEYS: Record<string, string>
-}
+})
 
 function makeObservable<T>(initial: T) {
   let value = initial
@@ -112,7 +77,7 @@ test('registers service, locale, settings, footer and narrow shortcuts and clean
       },
     },
     layout: { toggleSidebar() {} },
-  })
+  } as unknown as Parameters<Client['apply']>[0])
 
   const labels = locales.get('dsh-activity-hub')
   assert.ok(labels)
@@ -140,11 +105,10 @@ test('sorts urgency tiers deterministically (FIFO for attention, newest-first fo
   const hub = plugin.createActivityHub()
   hub.setWide(true)
 
-  const approvals = makeObservable([
-    { id: 'a2', title: 'Later approval', kindLabel: '审批', urgency: 'attention', timestamp: 200 },
-    { id: 'a1', title: 'Earlier approval', kindLabel: '审批', urgency: 'attention', timestamp: 100 },
-  ])
-  const jobs = makeObservable([
+  const a1: ActivityItem = { id: 'a1', title: 'Earlier approval', kindLabel: '审批', urgency: 'attention', timestamp: 100 }
+  const a2 = { ...a1, id: 'a2', timestamp: 200 }
+  const approvals = makeObservable([a2, a1])
+  const jobs = makeObservable<ActivityItem[]>([
     { id: 'j1', title: 'Older job', kindLabel: '后台', urgency: 'active', timestamp: 100 },
     { id: 'j2', title: 'Newer job', kindLabel: '后台', urgency: 'active', timestamp: 300 },
     { id: 'j3', title: 'Stopping job', kindLabel: '后台', urgency: 'warning', timestamp: 50 },
@@ -162,33 +126,24 @@ test('sorts urgency tiers deterministically (FIFO for attention, newest-first fo
     'jobs:j1',
   ])
   assert.equal(snap1.total, 5)
-  assert.equal(snap1.attentionCount, 2)
+  assert.deepEqual(snap1.attentionKeys, ['approvals:a1', 'approvals:a2'])
   assert.equal(snap1.tone, 'warn')
 
-  // Settling a1 into a receipt keeps it pinned at index 0 and drops it from live counts.
-  approvals.set([
-    { id: 'a1', title: 'Earlier approval', kindLabel: '审批', urgency: 'attention', timestamp: 100, receipt: 'success', meta: '已允许一次' },
-    { id: 'a2', title: 'Later approval', kindLabel: '审批', urgency: 'attention', timestamp: 200 },
-  ])
+  // A receipt at a nonzero position must not be prepended or counted.
+  approvals.set([{ ...a2, receipt: 'success', meta: '已允许一次' }, a1])
   const snap2 = hub.projection.getSnapshot()
-  assert.deepEqual(snap2.rows.map(r => r.key), [
-    'approvals:a1',
-    'approvals:a2',
-    'jobs:j3',
-    'jobs:j2',
-    'jobs:j1',
-  ])
-  assert.equal(snap2.rows[0].item.interactive, false)
-  assert.equal(snap2.rows[0].item.tone, 'success')
+  assert.deepEqual(snap2.rows.map(r => r.key), snap1.rows.map(r => r.key))
+  assert.equal(snap2.rows[1].item.interactive, false)
+  assert.equal(snap2.rows[1].item.tone, 'success')
   assert.equal(snap2.total, 4)
-  assert.equal(snap2.attentionCount, 1)
+  assert.deepEqual(snap2.attentionKeys, ['approvals:a1'])
 
   stopA()
   const snap3 = hub.projection.getSnapshot()
-  assert.equal(snap3.attentionCount, 0)
+  assert.deepEqual(snap3.attentionKeys, [])
   assert.equal(snap3.tone, 'warn') // warning job j3 still active
 
-  jobs.set([{ id: 'j2', title: 'Newer job', kindLabel: '后台', urgency: 'active', timestamp: 300 }])
+  jobs.set(jobs.getSnapshot().filter(job => job.id === 'j2'))
   assert.equal(hub.projection.getSnapshot().tone, 'business')
 
   stopJ()
@@ -199,10 +154,10 @@ test('sorts urgency tiers deterministically (FIFO for attention, newest-first fo
 
 test('lazy-subscribes surface-visible collectors and isolates malformed or throwing sources', () => {
   const hub = plugin.createActivityHub()
-  const lazyItems = makeObservable([
+  const lazyItems = makeObservable<ActivityItem[]>([
     { id: 'job-1', title: 'Build', kindLabel: '后台', urgency: 'active', timestamp: 10 },
   ])
-  const lazyStatus = makeObservable({ phase: 'unavailable', message: 'disconnected' })
+  const lazyStatus = makeObservable<ActivitySourceStatus>({ phase: 'unavailable', message: 'disconnected' })
   const keepMounted = makeObservable(false)
 
   const stopLazy = hub.api.registerSource({
@@ -245,7 +200,7 @@ test('lazy-subscribes surface-visible collectors and isolates malformed or throw
     onActivate() { throw new Error('click boom') },
   })
   assert.equal(hub.projection.getSnapshot().total, 1)
-  assert.doesNotThrow(() => hub.activate('broken', 'x', {}))
+  assert.doesNotThrow(() => hub.activate('broken', 'x', {} as ActivityActivateContext))
 
   // Invalid items inside an array are filtered out cleanly.
   lazyItems.set([
@@ -260,7 +215,30 @@ test('lazy-subscribes surface-visible collectors and isolates malformed or throw
   hub.dispose()
 })
 
-test('preferences default to hideWhenEmpty=true, defaultExpanded=false, autoExpandAttention=true and degrade safely', () => {
+test('detached feeds ignore late notifications and stale disposers cannot remove a replacement', () => {
+  const hub = plugin.createActivityHub()
+  const job: ActivityItem = { id: 'build', title: 'Build', kindLabel: 'Job', urgency: 'active', timestamp: 1 }
+  let late!: () => void
+  const remove = hub.api.registerSource({
+    id: 'jobs', subscribeWhen: 'surface-visible',
+    items: {
+      getSnapshot: () => [job],
+      subscribe(fn) { late = fn; return () => { throw new Error('disconnect failed') } },
+    },
+  })
+  hub.setWide(true)
+  hub.setWide(false)
+  late()
+  assert.equal(hub.projection.getSnapshot().total, 0)
+  const replacement = makeObservable([job])
+  hub.api.registerSource({ id: 'jobs', items: replacement })
+  remove()
+  assert.equal(hub.projection.getSnapshot().total, 1)
+  hub.dispose()
+  assert.equal(replacement.listenerCount(), 0)
+})
+
+test('persists preferences and preserves defaults when storage fails', () => {
   const backing = new Map<string, string>()
   ;(globalThis as Record<string, unknown>).window = {
     localStorage: {

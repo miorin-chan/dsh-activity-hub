@@ -11,22 +11,19 @@ import type { PreferencesStore } from './preferences.js'
 import type { ActivityOverlayContext } from './protocol.js'
 import { STYLES } from './styles.js'
 
-type Common = PropsLocale<typeof NS> & {
-  ctx: Context
-  hub: ActivityHubController
-}
+type Common = PropsLocale<typeof NS> & { hub: ActivityHubController }
 
-class OverlayBoundary extends Component<{ sourceId: string, children: ReactNode }, { crashed: boolean }> {
+class OverlayBoundary extends Component<{ children: ReactNode }, { crashed: boolean }> {
   state = { crashed: false }
   static getDerivedStateFromError() { return { crashed: true } }
   render() { return this.state.crashed ? null : this.props.children }
 }
 
 /** Narrow-screen header / overlay shortcut: appears only while an attention item waits. */
-export function ActivityShortcut({ ctx, hub, t, overlay, usePanelInfo }: Common & Pick<PropsRuntime<'shell.overlay'>, 'usePanelInfo'> & { overlay: boolean }) {
-  const projection = useSyncExternalStore(hub.projection.subscribe, hub.projection.getSnapshot)
+export function ActivityShortcut({ ctx, hub, t, overlay, usePanelInfo }: Common & Pick<PropsRuntime<'shell.overlay'>, 'usePanelInfo'> & { ctx: Context, overlay: boolean }) {
+  const count = useSyncExternalStore(hub.projection.subscribe, () => hub.projection.getSnapshot().attentionKeys.length)
   const inConversation = usePanelInfo((state: PanelInfo) => state.activePanelId === null)
-  if (projection.attentionCount === 0 || !inConversation) return null
+  if (!count || !inConversation) return null
   const label = t('heading')
   return <>
     <style>{STYLES}</style>
@@ -34,27 +31,24 @@ export function ActivityShortcut({ ctx, hub, t, overlay, usePanelInfo }: Common 
       type="button"
       className="dah-shortcut"
       data-overlay={overlay}
-      aria-label={`${label} ${projection.attentionCount}`}
+      aria-label={`${label} ${count}`}
       title={label}
       onClick={() => ctx.layout.toggleSidebar()}
     >
       <IconLayersOutlineMedium size={16} />
       <span>{label}</span>
-      {projection.attentionCount}
+      {count}
     </button>
   </>
 }
 
-function RowItem({ row, surface, hub, closePopover, focusHeading }: {
+function RowItem({ row, hub, context }: {
   row: HubRow
-  surface: 'sidebar' | 'popover'
   hub: ActivityHubController
-  closePopover: () => void
-  focusHeading: () => void
+  context: ActivityOverlayContext
 }) {
   const { item } = row
-  const interactive = item.interactive !== false && item.receipt === undefined
-  const tooltip = item.tooltip ?? (item.subtitle ? `${item.title} (${item.kindLabel})\n${item.subtitle}` : `${item.title} (${item.kindLabel})`)
+  const tooltip = item.tooltip ?? [`${item.title} (${item.kindLabel})`, item.subtitle, item.meta].filter(Boolean).join('\n')
   const inner = <>
     <span className="dah-dot" data-tone={item.tone} aria-hidden="true" />
     <span className="dah-body">
@@ -70,7 +64,7 @@ function RowItem({ row, surface, hub, closePopover, focusHeading }: {
   </>
 
   return <li data-hub-row-key={row.key} data-hub-source={row.sourceId}>
-    {interactive
+    {item.interactive
       ? <button
           type="button"
           className="dah-row"
@@ -82,9 +76,9 @@ function RowItem({ row, surface, hub, closePopover, focusHeading }: {
             hub.activate(row.sourceId, item.id, {
               rowElement: event.currentTarget,
               event: event.nativeEvent,
-              surface,
-              closePopover,
-              focusHeading,
+              surface: context.wide ? 'sidebar' : 'popover',
+              closePopover: context.closePopover,
+              focusHeading: context.focusHeading,
             })
           }}
         >
@@ -107,7 +101,7 @@ export function ActivityFooter({ hub, prefs, t, wide, initialExpanded, onExpande
   const sectionRef = useRef<HTMLElement>(null)
   const headingRef = useRef<HTMLButtonElement>(null)
   const popoverRef = useRef<HTMLDivElement>(null)
-  const seenAttentionRef = useRef<Set<string>>(new Set(projection.attentionKeys))
+  const seenAttentionRef = useRef(projection.attentionKeys)
   const headingId = useId()
   const paneId = useId()
   const popoverId = useId()
@@ -120,9 +114,9 @@ export function ActivityFooter({ hub, prefs, t, wide, initialExpanded, onExpande
 
   // Auto-expand only when a brand-new attention item arrives and the preference is enabled.
   useEffect(() => {
-    const previous = seenAttentionRef.current
+    const previous = new Set(seenAttentionRef.current)
     const hasNewAttention = projection.attentionKeys.some(key => !previous.has(key))
-    seenAttentionRef.current = new Set(projection.attentionKeys)
+    seenAttentionRef.current = projection.attentionKeys
     if (hasNewAttention && settings.autoExpandAttention) {
       setExpanded(true)
       onExpandedChange(true)
@@ -142,25 +136,11 @@ export function ActivityFooter({ hub, prefs, t, wide, initialExpanded, onExpande
       headerSelector: '.dah-header',
       listSelector: '.dah-content',
       rowHeight: 44,
-      labelBottom: 23,
     })
   }, [wide, shouldHide])
 
   useEffect(() => {
-    const popover = popoverRef.current
-    if (wide || shouldHide || popover === null) {
-      hub.setPopoverOpen(false)
-      return
-    }
-    const onToggle = (event: Event) => {
-      const state = (event as ToggleEvent).newState
-      hub.setPopoverOpen(state === 'open')
-    }
-    popover.addEventListener('toggle', onToggle)
-    return () => {
-      popover.removeEventListener('toggle', onToggle)
-      hub.setPopoverOpen(false)
-    }
+    if (!wide && !shouldHide) return () => hub.setPopoverOpen(false)
   }, [hub, wide, shouldHide])
 
   const closePopover = (): void => {
@@ -175,15 +155,11 @@ export function ActivityFooter({ hub, prefs, t, wide, initialExpanded, onExpande
   }
 
   const overlayContext: ActivityOverlayContext = { wide, closePopover, focusHeading }
-  const overlays = projection.overlays.map(({ sourceId, renderOverlay }) =>
-    <OverlayBoundary key={sourceId} sourceId={sourceId}>
-      {renderOverlay(overlayContext)}
-    </OverlayBoundary>,
+  const overlays = projection.overlays.map(({ sourceId, renderOverlay: Overlay }) =>
+    <OverlayBoundary key={sourceId}><Overlay {...overlayContext} /></OverlayBoundary>,
   )
 
-  if (shouldHide) {
-    return overlays.length > 0 ? <>{overlays}</> : null
-  }
+  if (shouldHide) return overlays
 
   const title = t('heading')
   const listExpanded = expanded && !listClipped
@@ -216,14 +192,7 @@ export function ActivityFooter({ hub, prefs, t, wide, initialExpanded, onExpande
   </header>
   const listContent = !empty && <div className="dah-content" role="group" aria-labelledby={headingId} tabIndex={0}>
     {projection.rows.length > 0 && <ul className="dah-list" aria-labelledby={headingId}>
-      {projection.rows.map(row => <RowItem
-        key={row.key}
-        row={row}
-        surface={wide ? 'sidebar' : 'popover'}
-        hub={hub}
-        closePopover={closePopover}
-        focusHeading={focusHeading}
-      />)}
+      {projection.rows.map(row => <RowItem key={row.key} row={row} hub={hub} context={overlayContext} />)}
     </ul>}
     {projection.statuses.length > 0 && <div className="dah-statuses" role="status">
       {projection.statuses.map(notice => <span key={notice.sourceId}>{notice.message}</span>)}
@@ -258,7 +227,8 @@ export function ActivityFooter({ hub, prefs, t, wide, initialExpanded, onExpande
             <IconLayersOutlineMedium size={16} />
             <span>{projection.total}</span>
           </button>
-          <div id={popoverId} ref={popoverRef} className="dah-popover" popover="auto">
+          <div id={popoverId} ref={popoverRef} className="dah-popover" popover="auto"
+            onToggle={event => hub.setPopoverOpen(event.newState === 'open')}>
             {header}
             {listContent}
           </div>

@@ -90,8 +90,7 @@ export function isActivityHubV1(value: unknown): value is SidebarActivityHubV1 {
 }
 
 export function defaultToneFor(urgency: ActivityUrgency, receipt?: ActivityReceipt): ActivityTone {
-  if (receipt === 'success') return 'success'
-  if (receipt === 'error') return 'error'
+  if (receipt) return receipt
   if (urgency === 'attention' || urgency === 'warning') return 'warn'
   if (urgency === 'active') return 'business'
   return 'neutral'
