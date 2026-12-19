@@ -60,7 +60,7 @@ function feed<T>(initial: T) {
   }
 }
 
-const item: ActivityItem = { id: 'page', title: 'Page', urgency: 'info', navigation: true, current: true, kindLabel: 'Type', timestamp: 1 }
+const item: ActivityItem = { id: 'page', title: 'Page', urgency: 'info', current: true, kindLabel: 'Type', timestamp: 1 }
 const find = (selector: string) => document.querySelector(selector)
 
 for (const wide of [true, false]) {
@@ -76,8 +76,8 @@ for (const wide of [true, false]) {
     })
     service.registerSource({ id: 'other', items: feed([{ ...item, current: false }]) })
     await render(wide)
-    assert.equal(find('.dah-count').textContent, '0')
-    if (!wide) assert.equal(find('.dah-badge').textContent, '0')
+    assert.equal(find('.dah-count').textContent, '2')
+    if (!wide) assert.equal(find('.dah-badge').textContent, '2')
     const row = find('[data-hub-source="pages"] button')
     assert.equal(row.getAttribute('aria-current'), 'page')
     assert.equal(row.hasAttribute('aria-expanded'), false)
@@ -114,30 +114,31 @@ for (const wide of [true, false]) {
     assert.equal(menus.length, 4)
   })
 
-  test(`${surface} keeps header actions available when empty and isolates a failed source`, async t => {
+  test(`${surface} preserves overlay focus and isolates a failed renderer with an empty list`, async t => {
     const { service, render, errors } = mount(t)
     const items = feed<ActivityItem[]>([])
     const keepMounted = feed(true)
     const actions: boolean[] = []
     let closed = 0
-    service.registerSource({ id: 'broken', items, renderHeaderAction() { throw new Error('failed action') } })
-    service.registerSource({ id: 'hidden', items, renderHeaderAction: () => null })
+    service.registerSource({ id: 'broken', items, renderOverlay() { throw new Error('failed overlay') } })
+    service.registerSource({ id: 'hidden', items, renderOverlay: () => null })
     const unregister = service.registerSource({ id: 'pages', items, keepMounted,
-      renderHeaderAction({ wide, closePopover, focusHeading }) {
-        const [label] = useState('New')
-        return h('button', { 'aria-label': label, type: 'button', title: label, onClick() {
+      renderOverlay({ wide, closePopover, focusHeading }) {
+        const [label] = useState('Close review')
+        return h('button', { type: 'button', 'aria-label': label, onClick() {
           actions.push(wide); closePopover(); focusHeading()
-        } }, '+')
+        } }, label)
       },
     })
     await render(wide)
     if (!wide) find('.dah-popover').hidePopover = () => { closed++ }
-    assert.deepEqual(errors.map(error => error.message), ['failed action'])
+    assert.deepEqual(errors.map(error => error.message), ['failed overlay'])
     assert.equal(find('.dah-empty').textContent, 'empty')
-    const selector = '.dah-header-actions button[aria-label="New"]'
-    assert.equal(document.querySelectorAll('.dah-header-actions button').length, 1)
-    assert.ok(find(selector).closest('.dah-header'))
-    assert.equal(find(selector).closest('h2'), null)
+    const selector = 'button[aria-label="Close review"]'
+    assert.equal(document.querySelectorAll(selector).length, 1)
+    assert.equal(find(selector).closest('.dah'), null)
+    assert.equal(find('.dah-header .dah-count').textContent, '0')
+    assert.equal(document.querySelectorAll('.dah-header button').length, wide ? 1 : 0)
     find(selector).click()
     assert.deepEqual(actions, [wide])
     assert.equal(closed, wide ? 0 : 1)
@@ -148,15 +149,16 @@ for (const wide of [true, false]) {
     await act(async () => unregister())
     assert.equal(find(selector), null)
     await act(async () => {
-      service.registerSource({ id: 'broken', items, renderHeaderAction: () => h('button', {}, 'Recovered') })
+      service.registerSource({ id: 'broken', items, renderOverlay: () => h('div', { role: 'dialog' }, 'Recovered') })
     })
-    assert.equal(find('.dah-header-actions button').textContent, 'Recovered')
+    assert.equal(find('[role="dialog"]').textContent, 'Recovered')
     await items.update([])
     assert.equal(find('.dah'), null)
+    assert.equal(find('[role="dialog"]').textContent, 'Recovered')
   })
 }
 
-test('new navigation and active rows preserve manual collapse until a fresh attention request arrives', async t => {
+test('info and active rows preserve manual collapse until a fresh attention request arrives', async t => {
   const { service, render } = mount(t)
   const items = feed([item])
   service.registerSource({ id: 'pages', items })

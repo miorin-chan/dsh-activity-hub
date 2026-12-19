@@ -31,11 +31,6 @@ interface HubOverlayEntry {
   readonly renderOverlay: NonNullable<ActivitySource['renderOverlay']>
 }
 
-interface HubHeaderAction {
-  readonly sourceId: string
-  readonly renderHeaderAction: NonNullable<ActivitySource['renderHeaderAction']>
-}
-
 interface HubProjection {
   readonly rows: readonly HubRow[]
   readonly total: number
@@ -45,7 +40,6 @@ interface HubProjection {
   readonly keepMounted: boolean
   readonly statuses: readonly HubStatusNotice[]
   readonly overlays: readonly HubOverlayEntry[]
-  readonly headerActions: readonly HubHeaderAction[]
   readonly attentionKeys: readonly string[]
   readonly attentionRevision: number
   readonly autoExpandSuppressed: boolean
@@ -110,8 +104,6 @@ function project(
   const receipts: HubRow[] = []
   const statuses: HubStatusNotice[] = []
   const overlays: HubOverlayEntry[] = []
-  const headerActions: HubHeaderAction[] = []
-  let total = 0
   let keepMounted = false
   let hasLazySource = false
   let incomplete = false
@@ -119,7 +111,7 @@ function project(
   // Stable sort preserves registration order for equally weighted notices and overlays.
   for (const entry of [...entries].sort((a, b) => a.order - b.order)) {
     if (!entry.enabled) continue
-    const { source: { id: sourceId, renderOverlay, renderHeaderAction }, status } = entry
+    const { source: { id: sourceId, renderOverlay }, status } = entry
     if (entry.source.subscribeWhen === 'surface-visible') {
       hasLazySource = true
       if (!entry.stopFeed) incomplete = true
@@ -127,15 +119,11 @@ function project(
     if (status && status.phase !== 'ready') incomplete = true
     keepMounted ||= entry.keepMounted
     if (renderOverlay) overlays.push({ sourceId, renderOverlay })
-    if (renderHeaderAction) headerActions.push({ sourceId, renderHeaderAction })
     if (status && status.phase !== 'ready' && status.message) statuses.push({ sourceId, message: status.message })
     for (const item of entry.items) {
       const row = { key: `${sourceId}:${item.id}`, sourceId, sourceOrder: entry.order, item }
       if (item.receipt) receipts.push(row)
-      else {
-        rows.push(row)
-        if (!item.navigation) total++
-      }
+      else rows.push(row)
     }
   }
 
@@ -148,7 +136,8 @@ function project(
   const newAttention = handoff ? attentionKeys.length > before.size : attentionKeys.some(key => !before.has(key))
   const attentionRevision = (previous?.attentionRevision ?? 0) + Number(newAttention)
 
-  // The last projection already records every position. Receipts never contribute to live counts.
+  // Count all items before putting receipts back at their previous positions.
+  const total = rows.length
   if (receipts.length) {
     const positions = new Map(previous?.rows.map((row, index) => [row.key, index]))
     const position = (row: HubRow) => positions.get(row.key) ?? 0
@@ -156,7 +145,7 @@ function project(
     for (const receipt of receipts) rows.splice(position(receipt), 0, receipt)
   }
   return {
-    rows, total, tone, attentionKeys, attentionRevision, keepMounted, statuses, overlays, headerActions, hasLazySource, incomplete,
+    rows, total, tone, attentionKeys, attentionRevision, keepMounted, statuses, overlays, hasLazySource, incomplete,
     autoExpandSuppressed,
   }
 }
@@ -382,7 +371,6 @@ export function createActivityHub(): ActivityHubController {
 
   const api: SidebarActivityHubV1 = {
     version: 1,
-    supportsNavigation: true,
     surface: surfaces.source,
     registerSource: source => register(source, []),
     registerConditionalSource: register,

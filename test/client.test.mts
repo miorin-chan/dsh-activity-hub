@@ -297,36 +297,37 @@ test('detached feeds ignore late notifications and stale disposers cannot remove
 
 const pendingItem: ActivityItem = { id: 'same', title: 'Question', kindLabel: 'Question', urgency: 'attention', timestamp: 20 }
 
-test('info navigation shares the flat timeline without affecting counts or auto-expand', () => {
+test('info rows count like other items without triggering attention, even on the current page', () => {
   const hub = plugin.createActivityHub()
-  assert.equal(hub.api.supportsNavigation, true)
   const view = hub.projection.getSnapshot
-  const item = { ...pendingItem, urgency: 'info' as const, navigation: true, current: true }
+  const item = { ...pendingItem, urgency: 'info' as const, current: true }
   const items = makeObservable<ActivityItem[]>([item])
   hub.api.registerSource({ id: 'sessions', items })
   for (const wide of [true, false]) {
-    assert.deepEqual(plugin.footerState(view(), wide, true), { empty: false, hidden: false, count: 0 })
+    assert.deepEqual(plugin.footerState(view(), wide, true), { empty: false, hidden: false, count: 1 })
   }
   assert.equal(view().rows[0].item.current, true)
-  assert.equal(view().rows[0].item.navigation, true)
   items.set([
     { ...item, id: 'recent', timestamp: 22 },
-    { ...item, id: 'notice', timestamp: 21, navigation: false },
-    { ...item, id: 'old', timestamp: 10 },
-    { ...item, id: 'active', urgency: 'active', timestamp: 1 },
-    { ...item, id: 'warning', urgency: 'warning', timestamp: 2 },
+    { ...item, id: 'notice', timestamp: 21, current: false, interactive: false },
+    { ...item, id: 'old', timestamp: 10, current: false },
+    { ...item, id: 'active', urgency: 'active', timestamp: 1, current: false },
+    { ...item, id: 'warning', urgency: 'warning', timestamp: 2, current: false },
   ])
   assert.deepEqual(view().rows.map(r => r.item.id), ['warning', 'active', 'recent', 'notice', 'old'])
-  assert.equal(view().total, 3)
+  assert.equal(view().total, 5)
   assert.equal(view().attentionRevision, 0)
   items.set([{ ...item, urgency: 'attention' }])
-  assert.equal(view().rows[0].item.navigation, false)
   assert.equal(view().total, 1)
   assert.equal(view().attentionRevision, 1)
   assert.deepEqual(view().attentionKeys, ['sessions:same'])
   items.set([item])
   assert.equal(view().attentionRevision, 1)
-  assert.equal(view().total, 0)
+  assert.equal(view().total, 1)
+  items.set([{ ...item, receipt: 'success' }])
+  assert.deepEqual(plugin.footerState(view(), true, true), { empty: false, hidden: false, count: 0 })
+  assert.deepEqual(hub.api.feed!.getSnapshot().rows, view().rows)
+  assert.deepEqual(hub.api.feed!.getSnapshot().attentionKeys, [])
   hub.dispose()
 })
 
@@ -335,7 +336,7 @@ test('context menus validate row identity, interactivity, and source ownership b
   const view = hub.projection.getSnapshot
   const items = makeObservable<ActivityItem[]>([pendingItem])
   let calls = 0
-  const source = { id: 'sessions', items, renderHeaderAction: () => null,
+  const source = { id: 'sessions', items,
     onContextMenu() { calls++; throw new Error('bad collector') } }
   const stop = hub.api.registerConditionalSource!(source, ['legacy'])
   const current = () => view().rows[0].item
@@ -351,10 +352,10 @@ test('context menus validate row identity, interactivity, and source ownership b
   assert.equal(open(first), false)
   const before = current()
   const release = hub.api.registerSource({ id: 'legacy', items: makeObservable([]) })
-  assert.equal(view().headerActions.length, 0)
+  assert.equal(view().rows.length, 0)
   assert.equal(open(before), false)
   release()
-  assert.equal(view().headerActions.length, 1)
+  assert.equal(view().rows.length, 1)
   assert.equal(open(before), false)
   const replacement = current()
   hub.api.registerSource({ ...source, onContextMenu: async () => { calls++; throw new Error('async failure') } })
@@ -364,7 +365,7 @@ test('context menus validate row identity, interactivity, and source ownership b
   const last = current()
   hub.dispose()
   assert.equal(open(last), false)
-  assert.equal(view().headerActions.length, 0)
+  assert.equal(view().rows.length, 0)
   assert.equal(calls, 2)
 })
 
@@ -587,7 +588,10 @@ test('exposes read-only feed with sessionId, overlay activate with focusFallback
   releaseB()
   assert.equal(hub.projection.getSnapshot().autoExpandSuppressed, false)
 
+  const updatesBeforeUnsubscribe = feedUpdates
   unsubFeed()
   stopSource()
+  assert.equal(feedUpdates, updatesBeforeUnsubscribe)
+  assert.deepEqual(hub.api.feed!.getSnapshot().rows, [])
   hub.dispose()
 })

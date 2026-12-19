@@ -48,19 +48,6 @@ export const STYLES = `
     max-inline-size: 100%;
     font: inherit;
   }
-  .dah-header-actions {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    flex: none;
-    margin-inline-start: auto;
-    max-inline-size: 50%;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  .dah-header-actions:empty { display: none; }
-  .dah-header-actions > * { flex: none; }
-  .dah-empty:not([hidden]) + .dah-header-actions { margin-inline-start: 0; }
   .dah-heading {
     box-sizing: border-box;
     display: inline-flex;

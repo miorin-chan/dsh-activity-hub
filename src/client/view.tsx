@@ -223,10 +223,6 @@ export function ActivityFooter({ hub, prefs, t, wide, initialExpanded, onExpande
       </Tooltip> : label}
     </h2>
     {empty && <span id={paneId} className="dah-empty" hidden={wide && !listExpanded}>{t('empty')}</span>}
-    {projection.headerActions.length > 0 && <div className="dah-header-actions">
-      {projection.headerActions.map(({ sourceId, renderHeaderAction: Action }) =>
-        <SourceBoundary key={sourceId}><Action {...overlayContext} /></SourceBoundary>)}
-    </div>}
   </header>
   const listContent = !empty && <div className="dah-content" role="group" aria-labelledby={headingId} tabIndex={0}>
     {projection.rows.length > 0 && <ul className="dah-list" aria-labelledby={headingId}>
