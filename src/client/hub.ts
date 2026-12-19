@@ -43,6 +43,7 @@ interface HubProjection {
   readonly statuses: readonly HubStatusNotice[]
   readonly overlays: readonly HubOverlayEntry[]
   readonly attentionKeys: readonly string[]
+  readonly attentionRevision: number
 }
 
 export function footerState(view: HubProjection, wide: boolean, hideWhenEmpty: boolean) {
@@ -56,6 +57,8 @@ export function footerState(view: HubProjection, wide: boolean, hideWhenEmpty: b
 interface RegisteredSource {
   readonly source: ActivitySource
   readonly order: number
+  readonly suppressedBy: readonly string[]
+  enabled: boolean
   items: readonly ActivityItem[]
   status?: ActivitySourceStatus
   keepMounted: boolean
@@ -68,7 +71,7 @@ export interface ActivityHubController {
   readonly projection: ReadableSource<HubProjection>
   setWide(wide: boolean): void
   setPopoverOpen(open: boolean): void
-  activate(sourceId: string, itemId: string, context: ActivityActivateContext): void
+  activate(sourceId: string, itemId: string, context: ActivityActivateContext, expected?: ActivityItem): void
   dispose(): void
 }
 
@@ -90,7 +93,7 @@ function compareRows(a: HubRow, b: HubRow): number {
     || a.key.localeCompare(b.key)
 }
 
-function project(entries: Iterable<RegisteredSource>, previous: readonly HubRow[]): HubProjection {
+function project(entries: Iterable<RegisteredSource>, previous?: HubProjection, handoff = false): HubProjection {
   const rows: HubRow[] = []
   const receipts: HubRow[] = []
   const statuses: HubStatusNotice[] = []
@@ -101,6 +104,7 @@ function project(entries: Iterable<RegisteredSource>, previous: readonly HubRow[
 
   // Stable sort preserves registration order for equally weighted notices and overlays.
   for (const entry of [...entries].sort((a, b) => a.order - b.order)) {
+    if (!entry.enabled) continue
     const { source: { id: sourceId, renderOverlay }, status } = entry
     if (entry.source.subscribeWhen === 'surface-visible') {
       hasLazySource = true
@@ -121,15 +125,20 @@ function project(entries: Iterable<RegisteredSource>, previous: readonly HubRow[
   const total = rows.length
   const tone = defaultToneFor(rows[0]?.item.urgency ?? 'info')
   const attentionKeys = rows.filter(row => row.item.urgency === 'attention').map(row => row.key)
+  // A legacy source and its successors use different row IDs for the same waiting requests.
+  // Changing owners alone should not undo a manual collapse.
+  const before = new Set(previous?.attentionKeys)
+  const newAttention = handoff ? attentionKeys.length > before.size : attentionKeys.some(key => !before.has(key))
+  const attentionRevision = (previous?.attentionRevision ?? 0) + Number(newAttention)
 
   // The last projection already records every position. Receipts never contribute to live counts.
   if (receipts.length) {
-    const positions = new Map(previous.map((row, index) => [row.key, index]))
+    const positions = new Map(previous?.rows.map((row, index) => [row.key, index]))
     const position = (row: HubRow) => positions.get(row.key) ?? 0
     receipts.sort((a, b) => position(a) - position(b))
     for (const receipt of receipts) rows.splice(position(receipt), 0, receipt)
   }
-  return { rows, total, tone, attentionKeys, keepMounted, statuses, overlays, hasLazySource, incomplete }
+  return { rows, total, tone, attentionKeys, attentionRevision, keepMounted, statuses, overlays, hasLazySource, incomplete }
 }
 
 function observable<T>(getSnapshot: () => T) {
@@ -179,15 +188,18 @@ function watch<T>(source: ReadableSource<T>, update: (value: T | undefined) => v
 
 export function createActivityHub(): ActivityHubController {
   const sources = new Map<string, RegisteredSource>()
+  const retired: RegisteredSource[] = []
   let disposed = false
+  let changingSources = false
+  let changed = false
   let surface: ActivitySurfaceState = { wide: false, popoverOpen: false, listVisible: false }
-  let projection = project([], [])
+  let projection = project([])
   const views = observable(() => projection)
   const surfaces = observable(() => surface)
 
-  function rebuild() {
-    if (disposed) return
-    projection = project(sources.values(), projection.rows)
+  function rebuild(handoff = false) {
+    if (disposed || changingSources) return
+    projection = project(sources.values(), projection, handoff)
     views.notify()
   }
 
@@ -205,10 +217,53 @@ export function createActivityHub(): ActivityHubController {
     }
   }
 
-  function detach(entry: RegisteredSource) {
-    sources.delete(entry.source.id)
+  function suspend(entry: RegisteredSource) {
+    entry.enabled = false
     entry.stopFeed?.()
     entry.stopKeepMounted?.()
+    entry.stopKeepMounted = undefined
+    entry.keepMounted = false
+  }
+
+  // Decide from the complete registry, independent of registration order or the current item count.
+  // Stop the outgoing subscriptions before sampling a successor. Publish just one resulting view.
+  function replace(id: string, next?: RegisteredSource) {
+    if (disposed) return
+    const previous = sources.get(id)
+    if (previous) retired.push(previous)
+    if (next) sources.set(id, next)
+    else sources.delete(id)
+    changed = true
+    if (changingSources) return
+    changingSources = true
+    let handoff = false
+    try {
+      // Subscription callbacks can synchronously register or dispose another source.
+      while (changed) {
+        changed = false
+        for (const entry of retired.splice(0)) suspend(entry)
+        const starting: RegisteredSource[] = []
+        for (const entry of sources.values()) {
+          const suppressed = entry.suppressedBy.some(key => sources.has(key))
+          if (entry !== next && entry.enabled === suppressed) handoff = true
+          if (entry.enabled && suppressed) suspend(entry)
+          if (!entry.enabled && !suppressed) starting.push(entry)
+        }
+        for (const entry of starting) {
+          if (changed || disposed) break
+          entry.enabled = true
+          const { keepMounted, subscribeWhen } = entry.source
+          if (keepMounted) {
+            entry.stopKeepMounted = watch(keepMounted, value => { entry.keepMounted = value === true }, rebuild)
+          }
+          if (subscribeWhen !== 'surface-visible' || surface.listVisible) attachFeed(entry)
+          if (disposed) suspend(entry)
+        }
+      }
+    } finally {
+      changingSources = false
+    }
+    rebuild(handoff)
   }
 
   function updateSurface(wide: boolean, popoverOpen: boolean) {
@@ -219,7 +274,7 @@ export function createActivityHub(): ActivityHubController {
     // Sample after collectors start loading. Detach before they clear cached data on close.
     if (surface.listVisible) surfaces.notify()
     for (const entry of sources.values()) {
-      if (entry.source.subscribeWhen !== 'surface-visible') continue
+      if (!entry.enabled || entry.source.subscribeWhen !== 'surface-visible') continue
       if (surface.listVisible) attachFeed(entry)
       else entry.stopFeed?.()
     }
@@ -227,35 +282,25 @@ export function createActivityHub(): ActivityHubController {
     rebuild()
   }
 
+  function register(source: ActivitySource, suppressedBy: readonly string[]) {
+    if (disposed || typeof source?.id !== 'string' || !source.id.trim() || !isHostObservable(source.items)
+      || (source.status !== undefined && !isHostObservable(source.status))
+      || (source.keepMounted !== undefined && !isHostObservable(source.keepMounted))
+      || !Array.isArray(suppressedBy) || suppressedBy.some(id => typeof id !== 'string' || !id.trim() || id === source.id)) return () => {}
+    const entry: RegisteredSource = {
+      source, suppressedBy: [...suppressedBy], enabled: false,
+      order: typeof source.order === 'number' && Number.isFinite(source.order) ? source.order : 100,
+      items: [], keepMounted: false,
+    }
+    replace(source.id, entry)
+    return () => { if (sources.get(source.id) === entry) replace(source.id) }
+  }
+
   const api: SidebarActivityHubV1 = {
     version: 1,
     surface: surfaces.source,
-    registerSource(source) {
-      if (disposed || typeof source?.id !== 'string' || !source.id.trim() || !isHostObservable(source.items)
-        || (source.status !== undefined && !isHostObservable(source.status))
-        || (source.keepMounted !== undefined && !isHostObservable(source.keepMounted))) return () => {}
-
-      const existing = sources.get(source.id)
-      if (existing) detach(existing)
-      const entry: RegisteredSource = {
-        source,
-        order: typeof source.order === 'number' && Number.isFinite(source.order) ? source.order : 100,
-        items: [],
-        keepMounted: false,
-      }
-      sources.set(source.id, entry)
-      // Overlays can outlive the visible feed, so their lifetime is the registration's.
-      if (source.keepMounted) {
-        entry.stopKeepMounted = watch(source.keepMounted, value => { entry.keepMounted = value === true }, rebuild)
-      }
-      if (source.subscribeWhen !== 'surface-visible' || surface.listVisible) attachFeed(entry)
-      rebuild()
-      return () => {
-        if (sources.get(source.id) !== entry) return
-        detach(entry)
-        rebuild()
-      }
-    },
+    registerSource: source => register(source, []),
+    registerConditionalSource: register,
   }
 
   return {
@@ -263,13 +308,17 @@ export function createActivityHub(): ActivityHubController {
     projection: views.source,
     setWide: wide => updateSurface(wide, !wide && surface.popoverOpen),
     setPopoverOpen: open => updateSurface(surface.wide, open),
-    activate(sourceId, itemId, context) {
-      try { sources.get(sourceId)?.source.onActivate?.(itemId, context) } catch { /* Isolate collector errors. */ }
+    activate(sourceId, itemId, context, expected) {
+      const entry = sources.get(sourceId)
+      if (changingSources || !entry?.enabled || !entry.items.some(item => item.id === itemId
+        && item.interactive && (!expected || item === expected))) return
+      try { entry.source.onActivate?.(itemId, context) } catch { /* Isolate collector errors. */ }
     },
     dispose() {
       disposed = true
-      for (const entry of sources.values()) detach(entry)
-      projection = project([], [])
+      for (const entry of sources.values()) suspend(entry)
+      sources.clear()
+      projection = project([])
       views.clear()
       surfaces.clear()
     },

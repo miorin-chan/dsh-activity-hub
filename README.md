@@ -15,7 +15,7 @@ then open **Plugins → Add plugin** and select this directory (or install throu
 ## Usage
 
 - **Activity hub** appears near the bottom of the left sidebar whenever registered sources (such
-  as `@miorin/dsh-approval-inbox`, `@miorin/dsh-background-jobs-sidebar`,
+  as `@miorin/dsh-approval-inbox`, `@miorin/dsh-question-inbox`, `@miorin/dsh-background-jobs-sidebar`,
   or `@miorin/dsh-byo-service-hosts`) publish items.
 - Status dots convey urgency (warning accent for blocking actions and stopping tasks,
   business accent for running tasks), while trailing tags identify each item's type.

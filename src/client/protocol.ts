@@ -69,6 +69,8 @@ export interface SidebarActivityHubV1 {
   readonly version: 1
   readonly surface: ReadableSource<ActivitySurfaceState>
   registerSource(source: ActivitySource): () => void
+  /** Optional on older v1 hosts. Suspend while any named registration exists, even if its feed is empty. */
+  registerConditionalSource?(source: ActivitySource, suppressedBy: readonly string[]): () => void
 }
 
 const URGENCIES = new Set<string>(['attention', 'warning', 'active', 'info'])

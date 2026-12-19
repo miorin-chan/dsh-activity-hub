@@ -15,6 +15,14 @@
 而是通过运行时 `ctx.inject(['sidebarActivityHub'], scope => ...)` 弱连接并校验 `version === 1` 后调
 用 `registerSource(source)`。
 
+需要兼容旧采集源时，先检查 v1 的可选方法 `registerConditionalSource(source, suppressedBy)`。
+第二个参数是优先来源的 ID 数组。任一 ID 仍在注册表中（即使其列表为空）就暂停当前来源的订阅、显示和点击。
+最后一个优先来源卸载后，按可见性重新订阅，读取最新快照。
+每次注册变更在完成交接后统一发布。只声明单向依赖。
+循环声明会让双方都暂停。新旧来源交接时，只有待处理数增加才触发自动展开，避免来源 ID 改变就打开手动收起的列表。
+常规更新仍按请求行的键判断是否新增。来源应在 `items.subscribe` 建立监听，取消时释放计时器和请求订阅。
+旧版中控台没有该方法，依赖互斥的插件应保留原生入口。
+
 - **懒订阅**：声明 `subscribeWhen: 'surface-visible'` 的来源仅在 `surface.listVisible`（宽侧栏或窄轨弹出
   层打开）为 `true` 时挂载订阅；声明 `'always'`（默认）的来源在侧栏收起时持续活跃以驱动窄轨徽标和窄屏快捷入口。
 - **专属浮层**：采集源可通过 `onActivate` 获知被点击的 `rowElement`、原始事件、`closePopover` 与 `focusHeading`，

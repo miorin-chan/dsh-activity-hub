@@ -79,7 +79,7 @@ function RowItem({ row, hub, context }: {
               surface: context.wide ? 'sidebar' : 'popover',
               closePopover: context.closePopover,
               focusHeading: context.focusHeading,
-            })
+            }, item)
           }}
         >
           {inner}
@@ -101,7 +101,7 @@ export function ActivityFooter({ hub, prefs, t, wide, initialExpanded, onExpande
   const sectionRef = useRef<HTMLElement>(null)
   const headingRef = useRef<HTMLButtonElement>(null)
   const popoverRef = useRef<HTMLDivElement>(null)
-  const seenAttentionRef = useRef(projection.attentionKeys)
+  const seenAttentionRef = useRef(projection.attentionRevision)
   const headingId = useId()
   const paneId = useId()
   const popoverId = useId()
@@ -114,14 +114,13 @@ export function ActivityFooter({ hub, prefs, t, wide, initialExpanded, onExpande
 
   // Auto-expand only when a brand-new attention item arrives and the preference is enabled.
   useEffect(() => {
-    const previous = new Set(seenAttentionRef.current)
-    const hasNewAttention = projection.attentionKeys.some(key => !previous.has(key))
-    seenAttentionRef.current = projection.attentionKeys
-    if (hasNewAttention && settings.autoExpandAttention) {
+    if (seenAttentionRef.current === projection.attentionRevision) return
+    seenAttentionRef.current = projection.attentionRevision
+    if (projection.attentionKeys.length && settings.autoExpandAttention) {
       setExpanded(true)
       onExpandedChange(true)
     }
-  }, [projection.attentionKeys, settings.autoExpandAttention, onExpandedChange])
+  }, [projection.attentionRevision, projection.attentionKeys.length, settings.autoExpandAttention, onExpandedChange])
 
   const { empty, hidden: shouldHide, count } = footerState(projection, wide, settings.hideWhenEmpty)
 

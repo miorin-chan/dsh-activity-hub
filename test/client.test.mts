@@ -281,6 +281,114 @@ test('detached feeds ignore late notifications and stale disposers cannot remove
   assert.equal(replacement.listenerCount(), 0)
 })
 
+const pendingItem: ActivityItem = { id: 'same', title: 'Question', kindLabel: 'Question', urgency: 'attention', timestamp: 20 }
+
+for (const legacyFirst of [true, false]) {
+  test(`conditional registration hands off atomically, legacy first: ${legacyFirst}`, () => {
+    const hub = plugin.createActivityHub()
+    const modern = makeObservable([pendingItem])
+    const legacy = makeObservable([pendingItem])
+    const status = makeObservable<ActivitySourceStatus>({ phase: 'unavailable', message: 'offline' })
+    const keepMounted = makeObservable(true)
+    const clicks: string[] = []
+    const snapshots: string[][] = []
+    const view = hub.projection.getSnapshot
+    hub.projection.subscribe(() => snapshots.push(view().rows.map(row => row.sourceId)))
+    const registerLegacy = () => hub.api.registerSource({ id: 'legacy', items: legacy })
+    const registerModern = () => hub.api.registerConditionalSource!({
+      id: 'new', items: modern, status, keepMounted, renderOverlay: () => null,
+      onActivate: id => clicks.push(id),
+    }, ['legacy'])
+    const [stopLegacy, stopModern] = legacyFirst ? [registerLegacy(), registerModern()]
+      : [registerModern(), registerLegacy()].reverse()
+    const activate = () => hub.activate('new', 'same', {} as ActivityActivateContext)
+    assert.deepEqual(snapshots, [[legacyFirst ? 'legacy' : 'new'], ['legacy']])
+    assert.deepEqual([modern, keepMounted, status].map(s => s.listenerCount()), [0, 0, 0])
+    assert.equal(view().total, 1)
+    assert.equal(view().attentionKeys.length, 1)
+    assert.equal(view().keepMounted, false)
+    assert.equal(view().overlays.length + view().statuses.length, 0)
+    activate()
+    const release = registerLegacy()
+    stopLegacy() // stale disposer must not release the replacement
+    assert.equal(modern.listenerCount(), 0)
+    legacy.set([]) // registration owns the category even while empty
+    assert.equal(view().total, 0)
+    modern.set([{ ...pendingItem, title: 'Updated while suppressed' }])
+    release()
+    assert.equal(view().rows[0].item.title, 'Updated while suppressed')
+    assert.equal(view().overlays.length, 1)
+    assert.equal(view().statuses.length, 1)
+    assert.equal(view().keepMounted, true)
+    activate()
+    assert.deepEqual(clicks, ['same'])
+    assert.deepEqual(snapshots.slice(2), [['legacy'], [], ['new']])
+    stopModern()
+    assert.deepEqual([modern, keepMounted, status].map(s => s.listenerCount()), [0, 0, 0])
+    hub.dispose()
+  })
+}
+
+test('suppression survives lazy reconnects, multiple blockers, invalid and stale replacements', () => {
+  const hub = plugin.createActivityHub()
+  const items = makeObservable([pendingItem])
+  let activated = 0
+  const source = { id: 'new', items, subscribeWhen: 'surface-visible' as const, onActivate: () => activated++ }
+  const blockers = ['first', 'second']
+  hub.api.registerConditionalSource!(source, blockers)
+  blockers.length = 0
+  hub.setWide(true)
+  const old = hub.projection.getSnapshot().rows[0].item
+  hub.api.registerConditionalSource!(source, ['new'])()
+  assert.equal(hub.projection.getSnapshot().total, 1)
+  const a = hub.api.registerSource({ id: 'first', items: makeObservable([]) })
+  const b = hub.api.registerSource({ id: 'second', items: makeObservable([]) })
+  hub.setWide(false)
+  hub.setPopoverOpen(true)
+  a()
+  assert.equal(hub.projection.getSnapshot().hasLazySource, false)
+  assert.equal(items.listenerCount(), 0)
+  b()
+  assert.equal(items.listenerCount(), 1)
+  hub.activate('new', 'same', {} as ActivityActivateContext, old)
+  assert.equal(activated, 0)
+  hub.dispose()
+  assert.equal(items.listenerCount(), 0)
+})
+
+test('changing owners does not reopen a collapsed list, but a new waiting request does', () => {
+  const hub = plugin.createActivityHub()
+  const items = makeObservable([pendingItem])
+  const revision = () => hub.projection.getSnapshot().attentionRevision
+  hub.api.registerConditionalSource!({ id: 'new', items }, ['legacy'])
+  const before = revision()
+  const stop = hub.api.registerSource({ id: 'legacy', items })
+  assert.equal(revision(), before)
+  stop()
+  assert.equal(revision(), before)
+  items.set([{ ...pendingItem, id: 'different' }])
+  assert.equal(revision(), before + 1)
+  hub.dispose()
+})
+
+test('a blocker registered during subscription never publishes both sources', () => {
+  const hub = plugin.createActivityHub()
+  let stopped = 0
+  const totals: number[] = []
+  hub.projection.subscribe(() => totals.push(hub.projection.getSnapshot().total))
+  hub.api.registerConditionalSource!({ id: 'new', items: {
+    subscribe() {
+      hub.api.registerSource({ id: 'legacy', items: makeObservable([pendingItem]) })
+      return () => { stopped++ }
+    },
+    getSnapshot: () => [pendingItem],
+  } }, ['legacy'])
+  assert.deepEqual(totals, [1])
+  assert.equal(stopped, 1)
+  assert.equal(hub.projection.getSnapshot().rows[0].sourceId, 'legacy')
+  hub.dispose()
+})
+
 test('persists preferences and preserves defaults when storage fails', () => {
   const backing = new Map<string, string>()
   ;(globalThis as Record<string, unknown>).window = {
