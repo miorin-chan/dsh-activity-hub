@@ -77,13 +77,21 @@ export interface ActivityHubController {
 }
 
 function normalizeItems(raw: unknown): ActivityItem[] {
-  if (!Array.isArray(raw)) return []
+  if (!Array.isArray(raw) || !raw.length) return []
   const items = new Map<string, ActivityItem>()
   for (const candidate of raw) {
     const item = normalizeItem(candidate)
     if (item && !items.has(item.id)) items.set(item.id, item)
   }
   return [...items.values()]
+}
+
+/** normalizeItem fills the same scalar fields on every row, including absent optional values. */
+function sameItems(previous: readonly ActivityItem[], next: readonly ActivityItem[]): boolean {
+  return previous.length === next.length && next.every((item, index) => {
+    const before = previous[index]
+    return (Object.keys(item) as (keyof ActivityItem)[]).every(key => item[key] === before[key])
+  })
 }
 
 function compareRows(a: HubRow, b: HubRow): number {
@@ -170,18 +178,16 @@ function observable<T>(getSnapshot: () => T) {
   }
 }
 
-/** Subscribe before sampling. Ignore synchronous setup events and late callbacks after teardown. */
-function watch<T>(source: ReadableSource<T>, update: (value: T | undefined) => void, notify: () => void) {
+/** Sample after subscribing. Only a change within a live subscription triggers a rebuild. */
+function watch<T>(source: ReadableSource<T>, update: (value: T | undefined) => boolean, notify: () => void) {
   let active = false
   const read = () => {
-    try { update(source.getSnapshot()) } catch { update(undefined) }
+    try { return update(source.getSnapshot()) } catch { return update(undefined) }
   }
   let stop: () => void
   try {
     stop = source.subscribe(() => {
-      if (!active) return
-      read()
-      notify()
+      if (active && read()) notify()
     })
   } catch {
     update(undefined)
@@ -217,20 +223,33 @@ export function createActivityHub(): ActivityHubController {
   function rebuild(handoff = false) {
     if (disposed || changingSources) return
     projection = project(sources.values(), projection, handoff, autoExpandSuppressors.size > 0)
-    feedSnapshot = {
-      rows: projection.rows,
-      attentionKeys: projection.attentionKeys,
-      attentionRevision: projection.attentionRevision,
-    }
+    // Only the footer consumes status, overlay retention and expansion policy. Every new
+    // registration or reattachment gets fresh item identities even if its labels match.
+    const { rows, attentionKeys, attentionRevision } = projection
+    const feedChanged = attentionRevision !== feedSnapshot.attentionRevision
+      || rows.length !== feedSnapshot.rows.length
+      || rows.some((row, index) => row.item !== feedSnapshot.rows[index].item)
+    if (feedChanged) feedSnapshot = { rows, attentionKeys, attentionRevision }
     views.notify()
-    feeds.notify()
+    if (feedChanged) feeds.notify()
   }
 
   function attachFeed(entry: RegisteredSource) {
     if (entry.stopFeed) return
     const { items, status } = entry.source
-    const stopItems = watch(items, value => { entry.items = normalizeItems(value) }, rebuild)
-    const stopStatus = status && watch(status, value => { entry.status = normalizeStatus(value) }, rebuild)
+    const stopItems = watch(items, value => {
+      const next = normalizeItems(value)
+      // dispatch checks the published object by identity. Keep that exact object on a no-op.
+      if (sameItems(entry.items, next)) return false
+      entry.items = next
+      return true
+    }, rebuild)
+    const stopStatus = status && watch(status, value => {
+      const next = normalizeStatus(value)
+      if (entry.status?.phase === next?.phase && entry.status?.message === next?.message) return false
+      entry.status = next
+      return true
+    }, rebuild)
     entry.stopFeed = () => {
       stopItems?.()
       stopStatus?.()
@@ -277,7 +296,12 @@ export function createActivityHub(): ActivityHubController {
           entry.enabled = true
           const { keepMounted, subscribeWhen } = entry.source
           if (keepMounted) {
-            entry.stopKeepMounted = watch(keepMounted, value => { entry.keepMounted = value === true }, rebuild)
+            entry.stopKeepMounted = watch(keepMounted, value => {
+              const next = value === true
+              if (entry.keepMounted === next) return false
+              entry.keepMounted = next
+              return true
+            }, rebuild)
           }
           if (subscribeWhen !== 'surface-visible' || surface.listVisible) attachFeed(entry)
           if (disposed) suspend(entry)

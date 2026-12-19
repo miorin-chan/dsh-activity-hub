@@ -297,6 +297,122 @@ test('detached feeds ignore late notifications and stale disposers cannot remove
 
 const pendingItem: ActivityItem = { id: 'same', title: 'Question', kindLabel: 'Question', urgency: 'attention', timestamp: 20 }
 
+test('four collectors refreshing unchanged session data keep both snapshots and live actions intact', () => {
+  const hub = plugin.createActivityHub()
+  hub.setWide(true)
+  const sources = ['approval', 'question', 'proposal', 'jobs'].map(id => {
+    const items = makeObservable<ActivityItem[]>([])
+    hub.api.registerSource({ id, items, subscribeWhen: id === 'jobs' ? 'surface-visible' : 'always' })
+    return items
+  })
+  const [, questions, , jobs] = sources
+  const feed = hub.api.feed!
+  let views = 0, feeds = 0
+  hub.projection.subscribe(() => { views++ })
+  feed.subscribe(() => { feeds++ })
+  const refresh = () => {
+    const view = hub.projection.getSnapshot()
+    const published = feed.getSnapshot()
+    for (const items of sources) items.set(items.getSnapshot().map(item => ({ ...item })))
+    assert.equal(hub.projection.getSnapshot(), view)
+    assert.equal(feed.getSnapshot(), published)
+  }
+  refresh()
+  assert.deepEqual([views, feeds], [0, 0])
+  jobs.set([{ ...pendingItem, urgency: 'active', interactive: false }])
+  refresh()
+  assert.deepEqual([views, feeds], [1, 1])
+  questions.set([pendingItem])
+  const request = feed.getSnapshot().rows[0].item
+  const job = feed.getSnapshot().rows[1].item
+  refresh()
+  assert.equal(feed.getSnapshot().rows[0].item, request)
+  assert.deepEqual([views, feeds], [2, 2])
+  hub.setWide(false)
+  refresh()
+  assert.deepEqual([views, feeds], [3, 3])
+  hub.setWide(true)
+  assert.notEqual(feed.getSnapshot().rows[1].item, job)
+  assert.equal(feed.getSnapshot().rows[0].item, request)
+  hub.dispose()
+})
+
+test('only an equivalent live row can keep its activation and menu identity', () => {
+  const hub = plugin.createActivityHub()
+  const items = makeObservable([pendingItem])
+  const calls: string[] = []
+  const source = {
+    id: 'requests', items,
+    onActivate: () => { calls.push('open') },
+    onContextMenu: () => { calls.push('menu') },
+  }
+  hub.api.registerSource(source)
+  const current = () => hub.api.feed!.getSnapshot().rows[0].item
+  const invoke = (item: ActivityItem) => {
+    hub.api.activate!(source.id, item.id, {
+      rowElement: {} as HTMLButtonElement, event: {} as MouseEvent, surface: 'overlay',
+    }, item)
+    hub.contextMenu(source.id, item.id, {} as ActivityActivateContext, item)
+  }
+  const first = current()
+  items.set([{ ...pendingItem, active: false, current: false, interactive: true, tone: 'warn' }])
+  invoke(first)
+  assert.deepEqual(calls, ['open', 'menu'])
+  for (const change of [
+    { id: 'new' }, { title: 'Renamed' }, { kindLabel: 'Review' }, { subtitle: 'Source' }, { meta: 'Draft' },
+    { urgency: 'warning' }, { tone: 'brand' }, { timestamp: 21 }, { interactive: false }, { active: true },
+    { current: true }, { receipt: 'success' }, { tooltip: 'Details' }, { ariaHasPopup: 'dialog' }, { sessionId: 'other' },
+  ] satisfies Partial<ActivityItem>[]) {
+    const before = current()
+    items.set([{ ...pendingItem, ...change }])
+    assert.notEqual(current(), before)
+    invoke(before)
+    items.set([pendingItem])
+    invoke(before)
+  }
+  const removed = current()
+  items.set([])
+  items.set([pendingItem])
+  invoke(removed)
+  const replaced = current()
+  hub.api.registerSource(source)
+  invoke(replaced)
+  assert.deepEqual(calls, ['open', 'menu'])
+  invoke(current())
+  assert.deepEqual(calls, ['open', 'menu', 'open', 'menu'])
+  hub.dispose()
+})
+
+test('status, overlay retention and expansion update the footer independently of the row feed', () => {
+  const hub = plugin.createActivityHub()
+  const status = makeObservable<ActivitySourceStatus>({ phase: 'loading', message: 'Loading' })
+  const keepMounted = makeObservable(false)
+  hub.api.registerSource({ id: 'jobs', items: makeObservable([pendingItem]), status, keepMounted })
+  const feed = hub.api.feed!
+  const initial = feed.getSnapshot()
+  let views = 0
+  hub.projection.subscribe(() => { views++ })
+  let feeds = 0
+  feed.subscribe(() => { feeds++ })
+  status.set({ phase: 'loading', message: 'Loading' })
+  keepMounted.set(false)
+  assert.equal(views, 0)
+  status.set({ phase: 'unavailable', message: 'Offline' })
+  assert.equal(hub.projection.getSnapshot().statuses[0].message, 'Offline')
+  status.set({ phase: 'unavailable', message: 'Retrying' })
+  assert.equal(hub.projection.getSnapshot().statuses[0].message, 'Retrying')
+  status.set({ phase: 'ready' })
+  assert.equal(hub.projection.getSnapshot().incomplete, false)
+  keepMounted.set(true)
+  assert.equal(hub.projection.getSnapshot().keepMounted, true)
+  const release = hub.api.suppressAutoExpand!()
+  release()
+  assert.equal(views, 6)
+  assert.equal(feeds, 0)
+  assert.equal(feed.getSnapshot(), initial)
+  hub.dispose()
+})
+
 test('info rows count like other items without triggering attention, even on the current page', () => {
   const hub = plugin.createActivityHub()
   const view = hub.projection.getSnapshot

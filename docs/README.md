@@ -18,6 +18,10 @@
 
 中控台管理标题和总数。来源通过 `items` 提供条目，通过 `onActivate` 和 `onContextMenu` 处理条目操作。
 
+同一次订阅中，若规范化后的条目顺序和所有字段都相同，中控台沿用原快照和点击时校验的条目引用。
+不同请求需要不同的条目 ID，即使标题相同。
+条目移除后再出现、来源重新注册或重新订阅时，旧引用失效。
+
 - 每个普通条目计一次，`urgency: 'info'` 和 `interactive: false` 都参与计数。
   带有效 `receipt` 的条目在计数后插回原位置，保持只读。
   来源状态提示单独显示。
@@ -52,6 +56,7 @@
 
 - `feed` 提供只读快照 `ActivityFeedSnapshot`，包含排序和来源交接后的 `rows`、
   待处理条目键 `attentionKeys` 及其更新标记 `attentionRevision`。
+  单独改变加载状态、浮层保留状态或自动展开策略时，只更新侧栏，`feed` 保持原快照。
   `rows` 包含回执，计算总数时应排除带 `receipt` 的条目。
   条目可选携带 `ActivityItem.sessionId`，便于呈现面区分当前会话与其他会话。
 - `activate(sourceId, itemId, context)`：由外部呈现面（`surface: 'overlay'`）转发点击至对应来源的 `onActivate`，
