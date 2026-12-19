@@ -510,3 +510,84 @@ test('persists preferences and preserves defaults when storage fails', () => {
   assert.equal(blocked.getSnapshot().defaultExpanded, true)
   blocked.dispose()
 })
+
+test('exposes read-only feed with sessionId, overlay activate with focusFallback, and ref-counted autoExpand suppression', () => {
+  const hub = plugin.createActivityHub()
+  assert.ok(hub.api.feed)
+  assert.equal(typeof hub.api.activate, 'function')
+  assert.equal(typeof hub.api.suppressAutoExpand, 'function')
+
+  let feedUpdates = 0
+  const unsubFeed = hub.api.feed!.subscribe(() => { feedUpdates += 1 })
+  const activated: Array<{ id: string, surface: string }> = []
+  const items = makeObservable<ActivityItem[]>([
+    { id: 'req-1', title: 'Run bash', kindLabel: '审批', urgency: 'attention', timestamp: 10, sessionId: 'sess-alpha' },
+    { id: 'req-blank', title: 'Ask', kindLabel: '待回答', urgency: 'attention', timestamp: 20, sessionId: '   ' },
+    { id: 'ro-1', title: 'Read-only', kindLabel: '后台', urgency: 'active', timestamp: 30, interactive: false },
+  ])
+  const stopSource = hub.api.registerSource({
+    id: 'requests',
+    items,
+    onActivate(id, ctx) { activated.push({ id, surface: ctx.surface }) },
+  })
+
+  const snap = hub.api.feed!.getSnapshot()
+  assert.equal(feedUpdates, 1)
+  assert.deepEqual(snap.attentionKeys, ['requests:req-1', 'requests:req-blank'])
+  assert.equal(snap.rows[0].item.sessionId, 'sess-alpha')
+  assert.equal(snap.rows[1].item.sessionId, undefined)
+
+  // Activate via external overlay surface with focusFallback
+  let fallbackCalls = 0
+  const fakeButton = {} as HTMLButtonElement
+  const fakeEvent = { detail: 1, clientX: 900, clientY: 300 } as MouseEvent
+  hub.api.activate!('requests', 'req-1', {
+    rowElement: fakeButton,
+    event: fakeEvent,
+    surface: 'overlay',
+    focusFallback: () => { fallbackCalls += 1 },
+  }, snap.rows[0].item)
+  assert.deepEqual(activated, [{ id: 'req-1', surface: 'overlay' }])
+  assert.equal(hub.runFocusFallback(), true)
+  assert.equal(fallbackCalls, 1)
+  // Second invocation is consumed (no duplicate focus steal)
+  assert.equal(hub.runFocusFallback(), false)
+
+  // Rejected cases: non-interactive item, stale item reference, missing rowElement
+  hub.api.activate!('requests', 'ro-1', { rowElement: fakeButton, event: fakeEvent, surface: 'overlay' })
+  hub.api.activate!('requests', 'req-1', { rowElement: fakeButton, event: fakeEvent, surface: 'overlay' }, { ...snap.rows[0].item })
+  hub.api.activate!('requests', 'req-1', { rowElement: undefined as unknown as HTMLButtonElement, event: fakeEvent, surface: 'overlay' })
+  assert.equal(activated.length, 1)
+
+  // Sidebar activation clears any pending external focusFallback
+  hub.api.activate!('requests', 'req-1', {
+    rowElement: fakeButton,
+    event: fakeEvent,
+    surface: 'overlay',
+    focusFallback: () => { fallbackCalls += 1 },
+  })
+  hub.activate('requests', 'req-1', {
+    rowElement: fakeButton,
+    event: fakeEvent,
+    surface: 'sidebar',
+    closePopover() {},
+    focusHeading() {},
+  })
+  assert.equal(hub.runFocusFallback(), false)
+  assert.equal(fallbackCalls, 1)
+
+  // Reference-counted suppressAutoExpand with idempotent disposers
+  assert.equal(hub.projection.getSnapshot().autoExpandSuppressed, false)
+  const releaseA = hub.api.suppressAutoExpand!()
+  const releaseB = hub.api.suppressAutoExpand!()
+  assert.equal(hub.projection.getSnapshot().autoExpandSuppressed, true)
+  releaseA()
+  releaseA() // idempotent
+  assert.equal(hub.projection.getSnapshot().autoExpandSuppressed, true)
+  releaseB()
+  assert.equal(hub.projection.getSnapshot().autoExpandSuppressed, false)
+
+  unsubFeed()
+  stopSource()
+  hub.dispose()
+})

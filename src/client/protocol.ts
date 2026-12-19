@@ -31,6 +31,20 @@ export interface ActivityItem {
   readonly receipt?: ActivityReceipt
   readonly tooltip?: string
   readonly ariaHasPopup?: 'dialog' | 'menu'
+  readonly sessionId?: string
+}
+
+export interface ActivityRow {
+  readonly key: string
+  readonly sourceId: string
+  readonly sourceOrder: number
+  readonly item: ActivityItem
+}
+
+export interface ActivityFeedSnapshot {
+  readonly rows: readonly ActivityRow[]
+  readonly attentionKeys: readonly string[]
+  readonly attentionRevision: number
 }
 
 export interface ActivitySourceStatus {
@@ -47,9 +61,17 @@ export interface ActivitySurfaceState {
 export interface ActivityActivateContext {
   readonly rowElement: HTMLButtonElement
   readonly event: MouseEvent
-  readonly surface: 'sidebar' | 'popover'
+  readonly surface: 'sidebar' | 'popover' | 'overlay'
   readonly closePopover: () => void
   readonly focusHeading: () => void
+}
+
+export interface ActivitySurfaceActivateContext {
+  readonly rowElement: HTMLButtonElement
+  readonly event: MouseEvent
+  readonly surface: 'sidebar' | 'popover' | 'overlay'
+  readonly closePopover?: () => void
+  readonly focusFallback?: () => void
 }
 
 export interface ActivityOverlayContext {
@@ -78,6 +100,12 @@ export interface SidebarActivityHubV1 {
   registerSource(source: ActivitySource): () => void
   /** Optional on older v1 hosts. Suspend while any named registration exists, even if its feed is empty. */
   registerConditionalSource?(source: ActivitySource, suppressedBy: readonly string[]): () => void
+  /** Optional on older v1 hosts. Read-only projection of unified sorted rows and attention keys. */
+  readonly feed?: ReadableSource<ActivityFeedSnapshot>
+  /** Optional on older v1 hosts. Delegate activation from an external presentation surface. */
+  activate?(sourceId: string, itemId: string, context: ActivitySurfaceActivateContext, expected?: ActivityItem): void
+  /** Optional on older v1 hosts. Reference-counted suppressor for sidebar auto-expand on attention items. */
+  suppressAutoExpand?(): () => void
 }
 
 const URGENCIES = new Set<string>(['attention', 'warning', 'active', 'info'])
@@ -139,6 +167,7 @@ export function normalizeItem(raw: unknown): ActivityItem | undefined {
     receipt,
     tooltip: typeof record.tooltip === 'string' && record.tooltip !== '' ? record.tooltip : undefined,
     ariaHasPopup,
+    sessionId: typeof record.sessionId === 'string' && record.sessionId.trim() !== '' ? record.sessionId : undefined,
   }
 }
 

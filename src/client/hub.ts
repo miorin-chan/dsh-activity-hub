@@ -4,9 +4,12 @@ import {
   normalizeItem,
   normalizeStatus,
   type ActivityActivateContext,
+  type ActivityFeedSnapshot,
   type ActivityItem,
+  type ActivityRow,
   type ActivitySource,
   type ActivitySourceStatus,
+  type ActivitySurfaceActivateContext,
   type ActivitySurfaceState,
   type ActivityTone,
   type ActivityUrgency,
@@ -16,12 +19,7 @@ import {
 
 const URGENCY_RANK: Record<ActivityUrgency, number> = { attention: 4, warning: 3, active: 2, info: 1 }
 
-export interface HubRow {
-  readonly key: string
-  readonly sourceId: string
-  readonly sourceOrder: number
-  readonly item: ActivityItem
-}
+export type HubRow = ActivityRow
 
 interface HubStatusNotice {
   readonly sourceId: string
@@ -50,6 +48,7 @@ interface HubProjection {
   readonly headerActions: readonly HubHeaderAction[]
   readonly attentionKeys: readonly string[]
   readonly attentionRevision: number
+  readonly autoExpandSuppressed: boolean
 }
 
 export function footerState(view: HubProjection, wide: boolean, hideWhenEmpty: boolean) {
@@ -79,6 +78,7 @@ export interface ActivityHubController {
   setPopoverOpen(open: boolean): void
   activate(sourceId: string, itemId: string, context: ActivityActivateContext, expected?: ActivityItem): void
   contextMenu(sourceId: string, itemId: string, context: ActivityActivateContext, expected: ActivityItem): boolean
+  runFocusFallback(): boolean
   dispose(): void
 }
 
@@ -100,7 +100,12 @@ function compareRows(a: HubRow, b: HubRow): number {
     || a.key.localeCompare(b.key)
 }
 
-function project(entries: Iterable<RegisteredSource>, previous?: HubProjection, handoff = false): HubProjection {
+function project(
+  entries: Iterable<RegisteredSource>,
+  previous?: HubProjection,
+  handoff = false,
+  autoExpandSuppressed = false,
+): HubProjection {
   const rows: HubRow[] = []
   const receipts: HubRow[] = []
   const statuses: HubStatusNotice[] = []
@@ -150,7 +155,10 @@ function project(entries: Iterable<RegisteredSource>, previous?: HubProjection, 
     receipts.sort((a, b) => position(a) - position(b))
     for (const receipt of receipts) rows.splice(position(receipt), 0, receipt)
   }
-  return { rows, total, tone, attentionKeys, attentionRevision, keepMounted, statuses, overlays, headerActions, hasLazySource, incomplete }
+  return {
+    rows, total, tone, attentionKeys, attentionRevision, keepMounted, statuses, overlays, headerActions, hasLazySource, incomplete,
+    autoExpandSuppressed,
+  }
 }
 
 function observable<T>(getSnapshot: () => T) {
@@ -201,18 +209,32 @@ function watch<T>(source: ReadableSource<T>, update: (value: T | undefined) => v
 export function createActivityHub(): ActivityHubController {
   const sources = new Map<string, RegisteredSource>()
   const retired: RegisteredSource[] = []
+  const autoExpandSuppressors = new Set<symbol>()
+  let focusFallback: (() => void) | undefined
   let disposed = false
   let changingSources = false
   let changed = false
   let surface: ActivitySurfaceState = { wide: false, popoverOpen: false, listVisible: false }
   let projection = project([])
+  let feedSnapshot: ActivityFeedSnapshot = {
+    rows: projection.rows,
+    attentionKeys: projection.attentionKeys,
+    attentionRevision: projection.attentionRevision,
+  }
   const views = observable(() => projection)
+  const feeds = observable(() => feedSnapshot)
   const surfaces = observable(() => surface)
 
   function rebuild(handoff = false) {
     if (disposed || changingSources) return
-    projection = project(sources.values(), projection, handoff)
+    projection = project(sources.values(), projection, handoff, autoExpandSuppressors.size > 0)
+    feedSnapshot = {
+      rows: projection.rows,
+      attentionKeys: projection.attentionKeys,
+      attentionRevision: projection.attentionRevision,
+    }
     views.notify()
+    feeds.notify()
   }
 
   function attachFeed(entry: RegisteredSource) {
@@ -309,10 +331,11 @@ export function createActivityHub(): ActivityHubController {
   }
 
   function dispatch(action: 'onActivate' | 'onContextMenu', sourceId: string, itemId: string,
-    context: ActivityActivateContext, expected?: ActivityItem): boolean {
+    context: ActivityActivateContext, expected?: ActivityItem, fallback?: () => void): boolean {
     const entry = sources.get(sourceId)
     if (disposed || changingSources || !entry?.enabled || !entry.items.some(item => item.id === itemId
       && item.interactive && (!expected || item === expected))) return false
+    if (action === 'onActivate') focusFallback = fallback
     try {
       const handler = entry.source[action]
       if (typeof handler !== 'function') return false
@@ -321,12 +344,51 @@ export function createActivityHub(): ActivityHubController {
     return true
   }
 
+  function runFocusFallback(): boolean {
+    const fn = focusFallback
+    focusFallback = undefined
+    if (!fn) return false
+    try { fn() } catch { /* Isolate external surface focus errors. */ }
+    return true
+  }
+
+  function activateFromSurface(
+    sourceId: string,
+    itemId: string,
+    context: ActivitySurfaceActivateContext,
+    expected?: ActivityItem,
+  ): void {
+    if (!context?.rowElement || !context.event) return
+    const fallback = typeof context.focusFallback === 'function' ? context.focusFallback : undefined
+    const closePopover = typeof context.closePopover === 'function' ? context.closePopover : () => {}
+    dispatch('onActivate', sourceId, itemId, {
+      rowElement: context.rowElement,
+      event: context.event,
+      surface: context.surface === 'sidebar' || context.surface === 'popover' ? context.surface : 'overlay',
+      closePopover,
+      focusHeading: () => { runFocusFallback() },
+    }, expected, fallback)
+  }
+
+  function suppressAutoExpand(): () => void {
+    if (disposed) return () => {}
+    const token = Symbol('suppressAutoExpand')
+    autoExpandSuppressors.add(token)
+    if (autoExpandSuppressors.size === 1) rebuild()
+    return () => {
+      if (autoExpandSuppressors.delete(token) && autoExpandSuppressors.size === 0) rebuild()
+    }
+  }
+
   const api: SidebarActivityHubV1 = {
     version: 1,
     supportsNavigation: true,
     surface: surfaces.source,
     registerSource: source => register(source, []),
     registerConditionalSource: register,
+    feed: feeds.source,
+    activate: activateFromSurface,
+    suppressAutoExpand,
   }
 
   return {
@@ -334,14 +396,19 @@ export function createActivityHub(): ActivityHubController {
     projection: views.source,
     setWide: wide => updateSurface(wide, !wide && surface.popoverOpen),
     setPopoverOpen: open => updateSurface(surface.wide, open),
-    activate: (sourceId, itemId, context, expected) => dispatch('onActivate', sourceId, itemId, context, expected),
+    activate: (sourceId, itemId, context, expected) => dispatch('onActivate', sourceId, itemId, context, expected, undefined),
     contextMenu: (sourceId, itemId, context, expected) => dispatch('onContextMenu', sourceId, itemId, context, expected),
+    runFocusFallback,
     dispose() {
       disposed = true
+      focusFallback = undefined
+      autoExpandSuppressors.clear()
       for (const entry of sources.values()) suspend(entry)
       sources.clear()
       projection = project([])
+      feedSnapshot = { rows: [], attentionKeys: [], attentionRevision: 0 }
       views.clear()
+      feeds.clear()
       surfaces.clear()
     },
   }

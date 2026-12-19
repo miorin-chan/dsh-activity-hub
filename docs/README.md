@@ -51,6 +51,18 @@
   `dsh.activity-hub.default-expanded.v1` 与 `dsh.activity-hub.auto-expand-attention.v1`，
   存储受限时自动回退默认值并在设置行内提示保存失败。
 
+### 伴生呈现面扩展
+
+外部呈现插件（如「浮鲸传信」）可在校验 `version === 1` 后按特征检测使用以下可选成员，不改变既有采集源契约：
+
+- `feed`：只读快照源（`ActivityFeedSnapshot`），暴露经过排序与交接过滤后的当前条目列表（`rows`）和实时计数（`counts`）。
+  条目可选携带 `ActivityItem.sessionId`，便于呈现面区分当前会话与其他会话。
+- `activate(sourceId, itemId, context)`：由外部呈现面（`surface: 'overlay'`）转发点击至对应来源的 `onActivate`，
+  复用该来源的 `renderOverlay` 与 `keepMounted` 机制。
+  `context.focusFallback` 供弹窗关闭回退焦点时优先调用；若侧栏自身重新激活任意条目，则清除外部回退焦点。
+- `suppressAutoExpand()`：以引用计数方式临时抑制新待处理项到达时自动展开中控台列表，返回幂等释放函数；
+  抑制期间仍照常推进已见键集合，释放后不会回补弹出旧条目。
+
 ## 验证命令
 
 ```sh

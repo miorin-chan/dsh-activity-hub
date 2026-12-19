@@ -145,11 +145,17 @@ export function ActivityFooter({ hub, prefs, t, wide, initialExpanded, onExpande
   useEffect(() => {
     if (seenAttentionRef.current === projection.attentionRevision) return
     seenAttentionRef.current = projection.attentionRevision
-    if (projection.attentionKeys.length && settings.autoExpandAttention) {
+    if (projection.attentionKeys.length && settings.autoExpandAttention && !projection.autoExpandSuppressed) {
       setExpanded(true)
       onExpandedChange(true)
     }
-  }, [projection.attentionRevision, projection.attentionKeys.length, settings.autoExpandAttention, onExpandedChange])
+  }, [
+    projection.attentionRevision,
+    projection.attentionKeys.length,
+    projection.autoExpandSuppressed,
+    settings.autoExpandAttention,
+    onExpandedChange,
+  ])
 
   const { empty, hidden: shouldHide, count } = footerState(projection, wide, settings.hideWhenEmpty)
 
@@ -178,6 +184,7 @@ export function ActivityFooter({ hub, prefs, t, wide, initialExpanded, onExpande
   }
 
   const focusHeading = (): void => {
+    if (hub.runFocusFallback()) return
     headingRef.current?.focus({ preventScroll: true })
   }
 
