@@ -54,7 +54,7 @@ function RowItem({ row, hub, context }: {
     <span className="dah-body">
       <span className="dah-top">
         <bdi className="dah-row-title">{item.title}</bdi>
-        <span className="dah-kind">{item.kindLabel}</span>
+        <span className="dah-kind" data-tone={item.tone === 'brand' ? item.tone : undefined}>{item.kindLabel}</span>
       </span>
       {(item.subtitle || item.meta) && <span className="dah-sub">
         <bdi className="dah-source">{item.subtitle ?? ''}</bdi>

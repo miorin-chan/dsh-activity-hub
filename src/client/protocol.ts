@@ -9,7 +9,7 @@ export interface ReadableSource<T> {
 }
 
 export type ActivityUrgency = 'attention' | 'warning' | 'active' | 'info'
-export type ActivityTone = 'warn' | 'business' | 'success' | 'error' | 'neutral'
+export type ActivityTone = 'warn' | 'brand' | 'business' | 'success' | 'error' | 'neutral'
 export type ActivityReceipt = 'success' | 'error'
 export type ActivitySubscribePolicy = 'always' | 'surface-visible'
 
@@ -74,7 +74,7 @@ export interface SidebarActivityHubV1 {
 }
 
 const URGENCIES = new Set<string>(['attention', 'warning', 'active', 'info'])
-const TONES = new Set<string>(['warn', 'business', 'success', 'error', 'neutral'])
+const TONES = new Set<string>(['warn', 'brand', 'business', 'success', 'error', 'neutral'])
 const RECEIPTS = new Set<string>(['success', 'error'])
 const PHASES = new Set<string>(['ready', 'loading', 'unavailable'])
 

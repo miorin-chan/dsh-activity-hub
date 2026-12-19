@@ -88,6 +88,7 @@ export const STYLES = `
     font-variant-numeric: tabular-nums;
   }
   .dah [data-tone="warn"] { color: var(--dsw-alias-state-warn-primary); }
+  .dah [data-tone="brand"] { color: var(--dsw-alias-brand-primary); }
   .dah [data-tone="business"] { color: var(--dsw-alias-state-business-primary); }
   .dah [data-tone="success"] { color: var(--dsw-alias-state-success-primary); }
   .dah [data-tone="error"] { color: var(--dsw-alias-state-error-primary); }
@@ -185,6 +186,10 @@ export const STYLES = `
     border-radius: 4px;
     color: var(--dsw-alias-label-secondary);
     background: var(--dsw-alias-interactive-bg-hover);
+  }
+  .dah-kind[data-tone="brand"] {
+    background: color-mix(in srgb, currentColor 10%, transparent);
+    font-weight: 500;
   }
   .dah-sub {
     font-size: 12px;

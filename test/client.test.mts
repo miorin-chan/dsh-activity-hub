@@ -101,6 +101,20 @@ test('registers service, locale, settings, footer and narrow shortcuts and clean
   assert.equal(slots.size, 0)
 })
 
+test('a brand-colored question remains a pending request alongside an approval', () => {
+  const hub = plugin.createActivityHub()
+  const items = makeObservable<ActivityItem[]>([
+    { id: 'a', title: 'Tool', kindLabel: '审批', urgency: 'attention', timestamp: 2 },
+    { id: 'q', title: 'Choose', kindLabel: '待回答', urgency: 'attention', tone: 'brand', timestamp: 1 },
+  ])
+  const stop = hub.api.registerSource({ id: 'requests', items })
+  const snap = hub.projection.getSnapshot()
+  assert.deepEqual(snap.rows.map(r => r.item.tone), ['brand', 'warn'])
+  assert.deepEqual(snap.attentionKeys, ['requests:q', 'requests:a'])
+  assert.equal(snap.tone, 'warn')
+  stop()
+})
+
 test('sorts urgency tiers deterministically (FIFO for attention, newest-first for active) and pins receipts', () => {
   const hub = plugin.createActivityHub()
   hub.setWide(true)
