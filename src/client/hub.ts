@@ -33,6 +33,11 @@ interface HubOverlayEntry {
   readonly renderOverlay: NonNullable<ActivitySource['renderOverlay']>
 }
 
+interface HubHeaderAction {
+  readonly sourceId: string
+  readonly renderHeaderAction: NonNullable<ActivitySource['renderHeaderAction']>
+}
+
 interface HubProjection {
   readonly rows: readonly HubRow[]
   readonly total: number
@@ -42,6 +47,7 @@ interface HubProjection {
   readonly keepMounted: boolean
   readonly statuses: readonly HubStatusNotice[]
   readonly overlays: readonly HubOverlayEntry[]
+  readonly headerActions: readonly HubHeaderAction[]
   readonly attentionKeys: readonly string[]
   readonly attentionRevision: number
 }
@@ -72,6 +78,7 @@ export interface ActivityHubController {
   setWide(wide: boolean): void
   setPopoverOpen(open: boolean): void
   activate(sourceId: string, itemId: string, context: ActivityActivateContext, expected?: ActivityItem): void
+  contextMenu(sourceId: string, itemId: string, context: ActivityActivateContext, expected: ActivityItem): boolean
   dispose(): void
 }
 
@@ -98,6 +105,8 @@ function project(entries: Iterable<RegisteredSource>, previous?: HubProjection, 
   const receipts: HubRow[] = []
   const statuses: HubStatusNotice[] = []
   const overlays: HubOverlayEntry[] = []
+  const headerActions: HubHeaderAction[] = []
+  let total = 0
   let keepMounted = false
   let hasLazySource = false
   let incomplete = false
@@ -105,7 +114,7 @@ function project(entries: Iterable<RegisteredSource>, previous?: HubProjection, 
   // Stable sort preserves registration order for equally weighted notices and overlays.
   for (const entry of [...entries].sort((a, b) => a.order - b.order)) {
     if (!entry.enabled) continue
-    const { source: { id: sourceId, renderOverlay }, status } = entry
+    const { source: { id: sourceId, renderOverlay, renderHeaderAction }, status } = entry
     if (entry.source.subscribeWhen === 'surface-visible') {
       hasLazySource = true
       if (!entry.stopFeed) incomplete = true
@@ -113,16 +122,19 @@ function project(entries: Iterable<RegisteredSource>, previous?: HubProjection, 
     if (status && status.phase !== 'ready') incomplete = true
     keepMounted ||= entry.keepMounted
     if (renderOverlay) overlays.push({ sourceId, renderOverlay })
+    if (renderHeaderAction) headerActions.push({ sourceId, renderHeaderAction })
     if (status && status.phase !== 'ready' && status.message) statuses.push({ sourceId, message: status.message })
     for (const item of entry.items) {
       const row = { key: `${sourceId}:${item.id}`, sourceId, sourceOrder: entry.order, item }
       if (item.receipt) receipts.push(row)
-      else rows.push(row)
+      else {
+        rows.push(row)
+        if (!item.navigation) total++
+      }
     }
   }
 
   rows.sort(compareRows)
-  const total = rows.length
   const tone = defaultToneFor(rows[0]?.item.urgency ?? 'info')
   const attentionKeys = rows.filter(row => row.item.urgency === 'attention').map(row => row.key)
   // A legacy source and its successors use different row IDs for the same waiting requests.
@@ -138,7 +150,7 @@ function project(entries: Iterable<RegisteredSource>, previous?: HubProjection, 
     receipts.sort((a, b) => position(a) - position(b))
     for (const receipt of receipts) rows.splice(position(receipt), 0, receipt)
   }
-  return { rows, total, tone, attentionKeys, attentionRevision, keepMounted, statuses, overlays, hasLazySource, incomplete }
+  return { rows, total, tone, attentionKeys, attentionRevision, keepMounted, statuses, overlays, headerActions, hasLazySource, incomplete }
 }
 
 function observable<T>(getSnapshot: () => T) {
@@ -296,8 +308,22 @@ export function createActivityHub(): ActivityHubController {
     return () => { if (sources.get(source.id) === entry) replace(source.id) }
   }
 
+  function dispatch(action: 'onActivate' | 'onContextMenu', sourceId: string, itemId: string,
+    context: ActivityActivateContext, expected?: ActivityItem): boolean {
+    const entry = sources.get(sourceId)
+    if (disposed || changingSources || !entry?.enabled || !entry.items.some(item => item.id === itemId
+      && item.interactive && (!expected || item === expected))) return false
+    try {
+      const handler = entry.source[action]
+      if (typeof handler !== 'function') return false
+      Promise.resolve(handler.call(entry.source, itemId, context)).catch(() => {})
+    } catch { /* Isolate collector errors. */ }
+    return true
+  }
+
   const api: SidebarActivityHubV1 = {
     version: 1,
+    supportsNavigation: true,
     surface: surfaces.source,
     registerSource: source => register(source, []),
     registerConditionalSource: register,
@@ -308,12 +334,8 @@ export function createActivityHub(): ActivityHubController {
     projection: views.source,
     setWide: wide => updateSurface(wide, !wide && surface.popoverOpen),
     setPopoverOpen: open => updateSurface(surface.wide, open),
-    activate(sourceId, itemId, context, expected) {
-      const entry = sources.get(sourceId)
-      if (changingSources || !entry?.enabled || !entry.items.some(item => item.id === itemId
-        && item.interactive && (!expected || item === expected))) return
-      try { entry.source.onActivate?.(itemId, context) } catch { /* Isolate collector errors. */ }
-    },
+    activate: (sourceId, itemId, context, expected) => dispatch('onActivate', sourceId, itemId, context, expected),
+    contextMenu: (sourceId, itemId, context, expected) => dispatch('onContextMenu', sourceId, itemId, context, expected),
     dispose() {
       disposed = true
       for (const entry of sources.values()) suspend(entry)

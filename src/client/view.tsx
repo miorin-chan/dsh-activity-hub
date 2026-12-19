@@ -1,5 +1,5 @@
 import { Component, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
-import type { ReactNode } from 'react'
+import type { ReactElement } from 'react'
 import type { Context } from '@deepseek-ai/cordis'
 import type { PanelInfo } from '@deepseek-ai/dsh-client-ui-layout/client'
 import { IconLayersOutlineMedium, IconTriangleRightFillRegular, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
@@ -8,13 +8,16 @@ import { observeSidebarFooterSpace } from '@miorin/dsh-sidebar-anchors'
 import { footerState, type ActivityHubController, type HubRow } from './hub.js'
 import type { NS } from './locale.js'
 import type { PreferencesStore } from './preferences.js'
-import type { ActivityOverlayContext } from './protocol.js'
+import type { ActivityActivateContext, ActivityOverlayContext } from './protocol.js'
 import { STYLES } from './styles.js'
 
 type Common = PropsLocale<typeof NS> & { hub: ActivityHubController }
 
-class OverlayBoundary extends Component<{ children: ReactNode }, { crashed: boolean }> {
-  state = { crashed: false }
+class SourceBoundary extends Component<{ children: ReactElement }, { crashed: boolean, renderer: ReactElement['type'] }> {
+  state = { crashed: false, renderer: this.props.children.type }
+  static getDerivedStateFromProps({ children }: { children: ReactElement }, state: SourceBoundary['state']) {
+    return state.renderer === children.type ? null : { crashed: false, renderer: children.type }
+  }
   static getDerivedStateFromError() { return { crashed: true } }
   render() { return this.state.crashed ? null : this.props.children }
 }
@@ -48,6 +51,13 @@ function RowItem({ row, hub, context }: {
   context: ActivityOverlayContext
 }) {
   const { item } = row
+  const keyboardMenu = useRef(false)
+  const rowContext = (rowElement: HTMLButtonElement, event: MouseEvent): ActivityActivateContext => ({
+    rowElement, event,
+    surface: context.wide ? 'sidebar' : 'popover',
+    closePopover: context.closePopover,
+    focusHeading: context.focusHeading,
+  })
   const tooltip = item.tooltip ?? [`${item.title} (${item.kindLabel})`, item.subtitle, item.meta].filter(Boolean).join('\n')
   const inner = <>
     <span className="dah-dot" data-tone={item.tone} aria-hidden="true" />
@@ -68,23 +78,42 @@ function RowItem({ row, hub, context }: {
       ? <button
           type="button"
           className="dah-row"
+          aria-current={item.current ? 'page' : undefined}
           aria-haspopup={item.ariaHasPopup}
           aria-expanded={item.ariaHasPopup ? item.active === true : undefined}
           title={tooltip}
           onClick={event => {
             if (event.detail > 1) return
-            hub.activate(row.sourceId, item.id, {
-              rowElement: event.currentTarget,
-              event: event.nativeEvent,
-              surface: context.wide ? 'sidebar' : 'popover',
-              closePopover: context.closePopover,
-              focusHeading: context.focusHeading,
-            }, item)
+            hub.activate(row.sourceId, item.id, rowContext(event.currentTarget, event.nativeEvent), item)
+          }}
+          onPointerDown={() => { keyboardMenu.current = false }}
+          onContextMenu={event => {
+            if (event.defaultPrevented) return
+            // Some engines also send a native contextmenu after the keyboard shortcut.
+            if (!keyboardMenu.current && !hub.contextMenu(row.sourceId, item.id,
+              rowContext(event.currentTarget, event.nativeEvent), item)) return
+            keyboardMenu.current = false
+            event.preventDefault()
+            event.stopPropagation()
+          }}
+          onKeyDown={event => {
+            if (event.defaultPrevented || event.nativeEvent.isComposing || event.keyCode === 229
+              || event.ctrlKey || event.altKey || event.metaKey
+              || !(event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10'))) return
+            if (!event.repeat) {
+              const button = event.currentTarget
+              const Mouse = button.ownerDocument.defaultView?.MouseEvent ?? MouseEvent
+              const menu = new Mouse('contextmenu', { shiftKey: event.shiftKey })
+              keyboardMenu.current = hub.contextMenu(row.sourceId, item.id, rowContext(button, menu), item)
+            }
+            if (!keyboardMenu.current) return
+            event.preventDefault()
+            event.stopPropagation()
           }}
         >
           {inner}
         </button>
-      : <div className="dah-row" data-receipt={item.receipt} title={tooltip}>{inner}</div>}
+      : <div className="dah-row" aria-current={item.current ? 'page' : undefined} data-receipt={item.receipt} title={tooltip}>{inner}</div>}
   </li>
 }
 
@@ -154,7 +183,7 @@ export function ActivityFooter({ hub, prefs, t, wide, initialExpanded, onExpande
 
   const overlayContext: ActivityOverlayContext = { wide, closePopover, focusHeading }
   const overlays = projection.overlays.map(({ sourceId, renderOverlay: Overlay }) =>
-    <OverlayBoundary key={sourceId}><Overlay {...overlayContext} /></OverlayBoundary>,
+    <SourceBoundary key={sourceId}><Overlay {...overlayContext} /></SourceBoundary>,
   )
 
   if (shouldHide) return overlays
@@ -187,6 +216,10 @@ export function ActivityFooter({ hub, prefs, t, wide, initialExpanded, onExpande
       </Tooltip> : label}
     </h2>
     {empty && <span id={paneId} className="dah-empty" hidden={wide && !listExpanded}>{t('empty')}</span>}
+    {projection.headerActions.length > 0 && <div className="dah-header-actions">
+      {projection.headerActions.map(({ sourceId, renderHeaderAction: Action }) =>
+        <SourceBoundary key={sourceId}><Action {...overlayContext} /></SourceBoundary>)}
+    </div>}
   </header>
   const listContent = !empty && <div className="dah-content" role="group" aria-labelledby={headingId} tabIndex={0}>
     {projection.rows.length > 0 && <ul className="dah-list" aria-labelledby={headingId}>

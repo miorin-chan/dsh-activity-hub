@@ -297,6 +297,77 @@ test('detached feeds ignore late notifications and stale disposers cannot remove
 
 const pendingItem: ActivityItem = { id: 'same', title: 'Question', kindLabel: 'Question', urgency: 'attention', timestamp: 20 }
 
+test('info navigation shares the flat timeline without affecting counts or auto-expand', () => {
+  const hub = plugin.createActivityHub()
+  assert.equal(hub.api.supportsNavigation, true)
+  const view = hub.projection.getSnapshot
+  const item = { ...pendingItem, urgency: 'info' as const, navigation: true, current: true }
+  const items = makeObservable<ActivityItem[]>([item])
+  hub.api.registerSource({ id: 'sessions', items })
+  for (const wide of [true, false]) {
+    assert.deepEqual(plugin.footerState(view(), wide, true), { empty: false, hidden: false, count: 0 })
+  }
+  assert.equal(view().rows[0].item.current, true)
+  assert.equal(view().rows[0].item.navigation, true)
+  items.set([
+    { ...item, id: 'recent', timestamp: 22 },
+    { ...item, id: 'notice', timestamp: 21, navigation: false },
+    { ...item, id: 'old', timestamp: 10 },
+    { ...item, id: 'active', urgency: 'active', timestamp: 1 },
+    { ...item, id: 'warning', urgency: 'warning', timestamp: 2 },
+  ])
+  assert.deepEqual(view().rows.map(r => r.item.id), ['warning', 'active', 'recent', 'notice', 'old'])
+  assert.equal(view().total, 3)
+  assert.equal(view().attentionRevision, 0)
+  items.set([{ ...item, urgency: 'attention' }])
+  assert.equal(view().rows[0].item.navigation, false)
+  assert.equal(view().total, 1)
+  assert.equal(view().attentionRevision, 1)
+  assert.deepEqual(view().attentionKeys, ['sessions:same'])
+  items.set([item])
+  assert.equal(view().attentionRevision, 1)
+  assert.equal(view().total, 0)
+  hub.dispose()
+})
+
+test('context menus validate row identity, interactivity, and source ownership before dispatch', () => {
+  const hub = plugin.createActivityHub()
+  const view = hub.projection.getSnapshot
+  const items = makeObservable<ActivityItem[]>([pendingItem])
+  let calls = 0
+  const source = { id: 'sessions', items, renderHeaderAction: () => null,
+    onContextMenu() { calls++; throw new Error('bad collector') } }
+  const stop = hub.api.registerConditionalSource!(source, ['legacy'])
+  const current = () => view().rows[0].item
+  const open = (item: ActivityItem) => hub.contextMenu(source.id, item.id, {} as ActivityActivateContext, item)
+  const first = current()
+  assert.equal(open(first), true)
+  assert.equal(calls, 1)
+  items.set([{ ...pendingItem, interactive: false }])
+  assert.equal(open(current()), false)
+  items.set([{ ...pendingItem, receipt: 'success' }])
+  assert.equal(open(current()), false)
+  items.set([pendingItem])
+  assert.equal(open(first), false)
+  const before = current()
+  const release = hub.api.registerSource({ id: 'legacy', items: makeObservable([]) })
+  assert.equal(view().headerActions.length, 0)
+  assert.equal(open(before), false)
+  release()
+  assert.equal(view().headerActions.length, 1)
+  assert.equal(open(before), false)
+  const replacement = current()
+  hub.api.registerSource({ ...source, onContextMenu: async () => { calls++; throw new Error('async failure') } })
+  stop()
+  assert.equal(open(replacement), false)
+  assert.equal(open(current()), true)
+  const last = current()
+  hub.dispose()
+  assert.equal(open(last), false)
+  assert.equal(view().headerActions.length, 0)
+  assert.equal(calls, 2)
+})
+
 for (const legacyFirst of [true, false]) {
   test(`conditional registration hands off atomically, legacy first: ${legacyFirst}`, () => {
     const hub = plugin.createActivityHub()

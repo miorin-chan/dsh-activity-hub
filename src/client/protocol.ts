@@ -24,6 +24,10 @@ export interface ActivityItem {
   readonly timestamp: number
   readonly interactive?: boolean
   readonly active?: boolean
+  /** Informational navigation rows are visible but do not count as live work. */
+  readonly navigation?: boolean
+  /** Current page, independent of an expanded review dialog. */
+  readonly current?: boolean
   readonly receipt?: ActivityReceipt
   readonly tooltip?: string
   readonly ariaHasPopup?: 'dialog' | 'menu'
@@ -62,11 +66,14 @@ export interface ActivitySource {
   readonly status?: ReadableSource<ActivitySourceStatus>
   readonly keepMounted?: ReadableSource<boolean>
   readonly onActivate?: (itemId: string, context: ActivityActivateContext) => void
+  readonly onContextMenu?: (itemId: string, context: ActivityActivateContext) => void
+  readonly renderHeaderAction?: (context: ActivityOverlayContext) => ReactNode
   readonly renderOverlay?: (context: ActivityOverlayContext) => ReactNode
 }
 
 export interface SidebarActivityHubV1 {
   readonly version: 1
+  readonly supportsNavigation?: true
   readonly surface: ReadableSource<ActivitySurfaceState>
   registerSource(source: ActivitySource): () => void
   /** Optional on older v1 hosts. Suspend while any named registration exists, even if its feed is empty. */
@@ -127,6 +134,8 @@ export function normalizeItem(raw: unknown): ActivityItem | undefined {
     timestamp,
     interactive: record.interactive !== false && receipt === undefined,
     active: record.active === true,
+    navigation: urgency === 'info' && record.navigation === true,
+    current: record.current === true,
     receipt,
     tooltip: typeof record.tooltip === 'string' && record.tooltip !== '' ? record.tooltip : undefined,
     ariaHasPopup,

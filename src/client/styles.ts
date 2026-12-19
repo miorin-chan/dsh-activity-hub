@@ -18,7 +18,7 @@ export const STYLES = `
     padding: 0;
     list-style: none;
   }
-  .dah :where(button) {
+  .dah :where(.dah-heading, button.dah-row, .dah-badge) {
     border: 0;
     background: transparent;
     font: inherit;
@@ -44,11 +44,23 @@ export const STYLES = `
   }
   .dah-header h2 {
     display: flex;
-    flex-shrink: 0;
     min-inline-size: 0;
     max-inline-size: 100%;
     font: inherit;
   }
+  .dah-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex: none;
+    margin-inline-start: auto;
+    max-inline-size: 50%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .dah-header-actions:empty { display: none; }
+  .dah-header-actions > * { flex: none; }
+  .dah-empty:not([hidden]) + .dah-header-actions { margin-inline-start: 0; }
   .dah-heading {
     box-sizing: border-box;
     display: inline-flex;
@@ -144,7 +156,7 @@ export const STYLES = `
     text-align: start;
     mask-image: var(--fade, none);
   }
-  .dah-row[aria-expanded="true"] {
+  .dah-row[aria-expanded="true"], .dah-row[aria-current="page"] {
     background: var(--dsw-alias-interactive-bg-hover);
   }
   .dah-row[data-receipt="success"] { --dah-result: var(--dsw-alias-state-success-primary); }
