@@ -5,7 +5,7 @@ import type { PanelInfo } from '@deepseek-ai/dsh-client-ui-layout/client'
 import { IconLayersOutlineMedium, IconTriangleRightFillRegular, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { observeSidebarFooterSpace } from '@miorin/dsh-sidebar-anchors'
-import type { ActivityHubController, HubRow } from './hub.js'
+import { footerState, type ActivityHubController, type HubRow } from './hub.js'
 import type { NS } from './locale.js'
 import type { PreferencesStore } from './preferences.js'
 import type { ActivityOverlayContext } from './protocol.js'
@@ -123,8 +123,7 @@ export function ActivityFooter({ hub, prefs, t, wide, initialExpanded, onExpande
     }
   }, [projection.attentionKeys, settings.autoExpandAttention, onExpandedChange])
 
-  const empty = projection.rows.length === 0 && projection.statuses.length === 0
-  const shouldHide = settings.hideWhenEmpty && empty && !projection.keepMounted
+  const { empty, hidden: shouldHide, count } = footerState(projection, wide, settings.hideWhenEmpty)
 
   useLayoutEffect(() => {
     if (!wide || shouldHide || sectionRef.current === null) {
@@ -165,7 +164,7 @@ export function ActivityFooter({ hub, prefs, t, wide, initialExpanded, onExpande
   const listExpanded = expanded && !listClipped
   const label = <span className="dah-label-group">
     <span className="dah-title">{title}</span>
-    <span className="dah-count" data-tone={projection.tone} aria-live="polite">{projection.total}</span>
+    <span className="dah-count" data-tone={projection.tone} aria-live="polite">{count}</span>
   </span>
   const header = <header className="dah-header">
     <h2 id={headingId}>
@@ -220,12 +219,12 @@ export function ActivityFooter({ hub, prefs, t, wide, initialExpanded, onExpande
             type="button"
             className="dah-badge"
             data-tone={projection.tone}
-            aria-label={`${title} ${projection.total}`}
+            aria-label={count === undefined ? title : `${title} ${count}`}
             title={title}
             popoverTarget={popoverId}
           >
             <IconLayersOutlineMedium size={16} />
-            <span>{projection.total}</span>
+            {count !== undefined && <span>{count}</span>}
           </button>
           <div id={popoverId} ref={popoverRef} className="dah-popover" popover="auto"
             onToggle={event => hub.setPopoverOpen(event.newState === 'open')}>

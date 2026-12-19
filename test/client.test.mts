@@ -215,6 +215,49 @@ test('lazy-subscribes surface-visible collectors and isolates malformed or throw
   hub.dispose()
 })
 
+test('the rail can wake a lazy source even when empty sections hide, without caching its count', () => {
+  const hub = plugin.createActivityHub()
+  const rail = () => plugin.footerState(hub.projection.getSnapshot(), false, true)
+  const job: ActivityItem = { id: 'build', title: 'Build', kindLabel: 'Job', urgency: 'active', timestamp: 1 }
+  const items = makeObservable<ActivityItem[]>([])
+  const status = makeObservable<ActivitySourceStatus>({ phase: 'loading', message: 'Loading' })
+  assert.equal(rail().hidden, true)
+  const remove = hub.api.registerSource({ id: 'jobs', subscribeWhen: 'surface-visible', items, status })
+  const unknown = { empty: false, hidden: false, count: undefined }
+  assert.deepEqual(rail(), unknown)
+  assert.equal(items.listenerCount(), 0)
+  hub.setWide(true)
+  items.set([job])
+  status.set({ phase: 'ready' })
+  assert.equal(plugin.footerState(hub.projection.getSnapshot(), true, true).count, 1)
+  hub.setWide(false)
+  assert.deepEqual(rail(), unknown)
+  assert.equal(status.listenerCount(), 0)
+  const stopApproval = hub.api.registerSource({
+    id: 'inbox', items: makeObservable<ActivityItem[]>([{ ...job, urgency: 'attention' }]),
+  })
+  assert.equal(rail().count, 1)
+  assert.equal(hub.projection.getSnapshot().tone, 'warn')
+  stopApproval()
+  items.set([])
+  status.set({ phase: 'loading', message: 'Loading' })
+  hub.setPopoverOpen(true)
+  assert.deepEqual(rail(), unknown)
+  status.set({ phase: 'unavailable', message: 'Offline' })
+  assert.deepEqual(rail(), unknown)
+  status.set({ phase: 'ready' })
+  assert.deepEqual(rail(), { empty: true, hidden: false, count: 0 })
+  hub.setPopoverOpen(false)
+  assert.deepEqual(rail(), unknown)
+  hub.setWide(true)
+  assert.equal(plugin.footerState(hub.projection.getSnapshot(), true, true).hidden, true)
+  hub.setWide(false)
+  remove()
+  assert.equal(rail().hidden, true)
+  assert.equal(plugin.footerState(hub.projection.getSnapshot(), false, false).hidden, false)
+  hub.dispose()
+})
+
 test('detached feeds ignore late notifications and stale disposers cannot remove a replacement', () => {
   const hub = plugin.createActivityHub()
   const job: ActivityItem = { id: 'build', title: 'Build', kindLabel: 'Job', urgency: 'active', timestamp: 1 }

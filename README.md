@@ -23,7 +23,10 @@ then open **Plugins → Add plugin** and select this directory (or install throu
   Non-interactive rows (such as shared background jobs) stay read-only.
 - Open the plugin detail page (or its row in List Atlas) to configure **Hide when empty**, **Expand by default**,
   and **Auto-expand on attention items**.
-- When the sidebar collapses to the 56 px rail, a single aggregated badge opens the same flat list in a popover.
+- When the sidebar collapses, on-demand sources such as background jobs disconnect.
+  The rail keeps a button to reconnect even with **Hide when empty** enabled.
+  The count includes only live items.
+  When no items are live and a source is offline, only the icon appears.
   On narrow screens, a header shortcut appears while attention items are waiting.
 
 ## Limits

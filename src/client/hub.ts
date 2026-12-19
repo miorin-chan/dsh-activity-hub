@@ -36,11 +36,21 @@ interface HubOverlayEntry {
 interface HubProjection {
   readonly rows: readonly HubRow[]
   readonly total: number
+  readonly hasLazySource: boolean
+  readonly incomplete: boolean
   readonly tone: ActivityTone
   readonly keepMounted: boolean
   readonly statuses: readonly HubStatusNotice[]
   readonly overlays: readonly HubOverlayEntry[]
   readonly attentionKeys: readonly string[]
+}
+
+export function footerState(view: HubProjection, wide: boolean, hideWhenEmpty: boolean) {
+  // A disconnected feed can only be refreshed by opening the rail popover.
+  const empty = !view.rows.length && !view.statuses.length && !view.incomplete
+  const hidden = hideWhenEmpty && empty && !view.keepMounted && (wide || !view.hasLazySource)
+  const count = view.incomplete && !view.total ? undefined : view.total
+  return { empty, hidden, count }
 }
 
 interface RegisteredSource {
@@ -86,10 +96,17 @@ function project(entries: Iterable<RegisteredSource>, previous: readonly HubRow[
   const statuses: HubStatusNotice[] = []
   const overlays: HubOverlayEntry[] = []
   let keepMounted = false
+  let hasLazySource = false
+  let incomplete = false
 
   // Stable sort preserves registration order for equally weighted notices and overlays.
   for (const entry of [...entries].sort((a, b) => a.order - b.order)) {
     const { source: { id: sourceId, renderOverlay }, status } = entry
+    if (entry.source.subscribeWhen === 'surface-visible') {
+      hasLazySource = true
+      if (!entry.stopFeed) incomplete = true
+    }
+    if (status && status.phase !== 'ready') incomplete = true
     keepMounted ||= entry.keepMounted
     if (renderOverlay) overlays.push({ sourceId, renderOverlay })
     if (status && status.phase !== 'ready' && status.message) statuses.push({ sourceId, message: status.message })
@@ -112,7 +129,7 @@ function project(entries: Iterable<RegisteredSource>, previous: readonly HubRow[
     receipts.sort((a, b) => position(a) - position(b))
     for (const receipt of receipts) rows.splice(position(receipt), 0, receipt)
   }
-  return { rows, total, tone, attentionKeys, keepMounted, statuses, overlays }
+  return { rows, total, tone, attentionKeys, keepMounted, statuses, overlays, hasLazySource, incomplete }
 }
 
 function observable<T>(getSnapshot: () => T) {
@@ -198,13 +215,15 @@ export function createActivityHub(): ActivityHubController {
     if (disposed || (surface.wide === wide && surface.popoverOpen === popoverOpen)) return
     const wasVisible = surface.listVisible
     surface = { wide, popoverOpen, listVisible: wide || popoverOpen }
-    surfaces.notify()
-    if (wasVisible === surface.listVisible) return
+    if (wasVisible === surface.listVisible) return surfaces.notify()
+    // Sample after collectors start loading. Detach before they clear cached data on close.
+    if (surface.listVisible) surfaces.notify()
     for (const entry of sources.values()) {
       if (entry.source.subscribeWhen !== 'surface-visible') continue
       if (surface.listVisible) attachFeed(entry)
       else entry.stopFeed?.()
     }
+    if (!surface.listVisible) surfaces.notify()
     rebuild()
   }
 

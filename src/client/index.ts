@@ -69,6 +69,6 @@ export function apply(ctx: Context): void {
   }
 }
 
-export { createActivityHub } from './hub.js'
+export { createActivityHub, footerState } from './hub.js'
 export { createPreferencesStore, PREF_KEYS } from './preferences.js'
 export * from './protocol.js'
