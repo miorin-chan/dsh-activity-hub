@@ -1,17 +1,10 @@
-export const STYLES = `
-  /* The footer is a flex row; give the wide hub section its own full-width line. */
-  :has(> [data-slot="sidebar.footer.action"] > [data-slot-item] > .dah[data-wide="true"]) {
-    flex-wrap: wrap;
-  }
+/** Rules shared by every list surface: the sidebar footer, its rail popover, and the dialog. */
+export const SHARED_STYLES = `
   .dah {
     --dah-gutter: var(--dsh-sidebar-row-padding, 12px);
     --dah-inset: var(--dsh-sidebar-paint-inset, 3px);
-    flex: 0 0 100%;
     min-inline-size: 0;
     font-size: 14px;
-  }
-  .dah[data-wide="false"] {
-    flex: none;
   }
   .dah :where(h2, ul, li) {
     margin: 0;
@@ -32,102 +25,16 @@ export const STYLES = `
     outline: var(--dsw-focus-ring-width, 1px) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
     outline-offset: -2px;
   }
-
-  /* Keep the empty hint on the disclosure line, clear of the next footer action. */
-  .dah-header {
-    display: flex;
-    align-items: center;
-    block-size: 36px;
-    gap: 8px;
-    padding-inline: calc(var(--dah-gutter) - 4px) var(--dah-gutter);
-    color: var(--dsw-alias-label-tertiary);
-  }
-  .dah-header h2 {
-    display: flex;
-    min-inline-size: 0;
-    max-inline-size: 100%;
-    font: inherit;
-  }
-  .dah-heading {
-    box-sizing: border-box;
-    display: inline-flex;
-    align-items: center;
-    gap: 3px;
-    min-inline-size: 0;
-    max-inline-size: 100%;
-    block-size: 24px;
-    border-radius: 6px;
-    color: inherit;
-    text-align: start;
-    transition: color 100ms ease;
-  }
-  .dah-label-group {
-    padding-inline-start: 4px;
-    display: inline-flex;
-    align-items: baseline;
-    gap: 6px;
-    min-inline-size: 0;
-    line-height: 20px;
-  }
-  .dah-title, .dah-empty, .dah-row-title, .dah-kind, .dah-source, .dah-meta {
-    min-inline-size: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .dah-empty {
-    margin-inline-start: auto;
-    font-size: 12px;
-    line-height: 18px;
-    text-align: end;
-  }
-  .dah-header:has(.dah-empty:not([hidden])) h2 { max-inline-size: 65%; }
-  .dah-count {
-    flex: none;
-    font-variant-numeric: tabular-nums;
-  }
   .dah [data-tone="warn"] { color: var(--dsw-alias-state-warn-primary); }
   .dah [data-tone="brand"] { color: var(--dsw-alias-brand-primary); }
   .dah [data-tone="business"] { color: var(--dsw-alias-state-business-primary); }
   .dah [data-tone="success"] { color: var(--dsw-alias-state-success-primary); }
   .dah [data-tone="error"] { color: var(--dsw-alias-state-error-primary); }
-  .dah-arrow {
-    display: inline-grid;
-    flex: none;
-    place-items: center;
-    inline-size: 22px;
-    block-size: 24px;
-    color: var(--dsw-alias-label-caption);
-    transition: color 100ms ease;
-  }
-  .dah-arrow > svg {
-    transition: transform 150ms var(--ds-ease-in-out, ease-in-out);
-  }
-  .dah-heading:dir(rtl) .dah-arrow > svg { transform: rotate(180deg); }
-  .dah-heading[aria-expanded="true"] .dah-arrow > svg { transform: rotate(90deg); }
-
-  /* Collapsible pane */
-  .dah-pane {
-    display: grid;
-    grid-template-rows: 1fr;
-    transition: grid-template-rows 180ms ease-out, opacity 110ms ease-out;
-  }
-  .dah-pane[inert] {
-    grid-template-rows: 0fr;
-    opacity: 0;
-  }
-  .dah-clip {
-    min-block-size: 0;
+  .dah-row-title, .dah-kind, .dah-source, .dah-meta {
     min-inline-size: 0;
-    overflow: clip;
-  }
-  .dah-content {
-    max-block-size: var(--dsh-activity-hub-list-limit, min(16rem, 32dvh));
-    overflow: auto;
-    overscroll-behavior: contain;
-  }
-  .dah-list {
-    padding-inline: var(--dah-inset);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   /* Flat 44px two-line item rows */
@@ -214,6 +121,126 @@ export const STYLES = `
     line-height: 16px;
   }
 
+  @media (hover: hover) {
+    button.dah-row:not(:disabled):hover {
+      background: var(--dsw-alias-interactive-bg-hover);
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .dah-row[data-receipt] {
+      animation: dah-confirm 700ms ease-out;
+    }
+    @keyframes dah-confirm {
+      from { background: color-mix(in srgb, var(--dah-result) 12%, transparent); }
+    }
+  }
+`
+
+/** Sidebar footer chrome: the disclosure header, collapsible pane, rail badge with popover, and narrow shortcut. */
+export const FOOTER_STYLES = `
+  /* The footer is a flex row; give the wide hub section its own full-width line. */
+  :has(> [data-slot="sidebar.footer.action"] > [data-slot-item] > .dah[data-wide="true"]) {
+    flex-wrap: wrap;
+  }
+  .dah[data-wide] {
+    flex: 0 0 100%;
+  }
+  .dah[data-wide="false"] {
+    flex: none;
+  }
+
+  /* Keep the empty hint on the disclosure line, clear of the next footer action. */
+  .dah-header {
+    display: flex;
+    align-items: center;
+    block-size: 36px;
+    gap: 8px;
+    padding-inline: calc(var(--dah-gutter) - 4px) var(--dah-gutter);
+    color: var(--dsw-alias-label-tertiary);
+  }
+  .dah-header h2 {
+    display: flex;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    font: inherit;
+  }
+  .dah-heading {
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    block-size: 24px;
+    border-radius: 6px;
+    color: inherit;
+    text-align: start;
+    transition: color 100ms ease;
+  }
+  .dah-label-group {
+    padding-inline-start: 4px;
+    display: inline-flex;
+    align-items: baseline;
+    gap: 6px;
+    min-inline-size: 0;
+    line-height: 20px;
+  }
+  .dah-title, .dah-empty {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .dah-empty {
+    margin-inline-start: auto;
+    font-size: 12px;
+    line-height: 18px;
+    text-align: end;
+  }
+  .dah-header:has(.dah-empty:not([hidden])) h2 { max-inline-size: 65%; }
+  .dah-count {
+    flex: none;
+    font-variant-numeric: tabular-nums;
+  }
+  .dah-arrow {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    inline-size: 22px;
+    block-size: 24px;
+    color: var(--dsw-alias-label-caption);
+    transition: color 100ms ease;
+  }
+  .dah-arrow > svg {
+    transition: transform 150ms var(--ds-ease-in-out, ease-in-out);
+  }
+  .dah-heading:dir(rtl) .dah-arrow > svg { transform: rotate(180deg); }
+  .dah-heading[aria-expanded="true"] .dah-arrow > svg { transform: rotate(90deg); }
+
+  /* Collapsible pane */
+  .dah-pane {
+    display: grid;
+    grid-template-rows: 1fr;
+    transition: grid-template-rows 180ms ease-out, opacity 110ms ease-out;
+  }
+  .dah-pane[inert] {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+  .dah-clip {
+    min-block-size: 0;
+    min-inline-size: 0;
+    overflow: clip;
+  }
+  .dah-content {
+    max-block-size: var(--dsh-activity-hub-list-limit, min(16rem, 32dvh));
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .dah-list {
+    padding-inline: var(--dah-inset);
+  }
+
   /* 56px collapsed rail badge & popover */
   .dah-badge {
     display: flex;
@@ -287,18 +314,9 @@ export const STYLES = `
     .dah-heading:not([aria-disabled="true"]):hover .dah-arrow {
       color: var(--dsw-alias-label-secondary);
     }
-    button.dah-row:not(:disabled):hover,
     .dah-badge:hover,
     .dah-shortcut:hover {
       background: var(--dsw-alias-interactive-bg-hover);
-    }
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    .dah-row[data-receipt] {
-      animation: dah-confirm 700ms ease-out;
-    }
-    @keyframes dah-confirm {
-      from { background: color-mix(in srgb, var(--dah-result) 12%, transparent); }
     }
   }
   @media (prefers-reduced-motion: reduce) {
@@ -310,3 +328,62 @@ export const STYLES = `
     }
   }
 `
+
+/**
+ * The dialog card. It keeps the host Modal's mask, header, and close control, and takes the
+ * card size and list framing of the workspace switcher's session and workspace dialogs:
+ * 680×520 with a hairline above the list and the count in the footer.
+ */
+export const DIALOG_STYLES = `
+  .dah.dah-dialog {
+    flex: none;
+    gap: 0;
+    width: min(680px, 100%);
+    block-size: min(520px, 100%);
+    padding: 0;
+    --dsh-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l2);
+    --dsh-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2);
+  }
+  .dah-dialog-content {
+    flex: 1;
+    min-block-size: 0;
+  }
+  .dah-dialog .dah-dialog-body {
+    flex: 1;
+    min-block-size: 0;
+    margin-block-start: 0;
+    padding: 8px 16px 16px;
+    border-block-start: .5px solid var(--dsw-alias-border-l3);
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .dah-dialog .dah-list {
+    padding-inline: 0;
+  }
+  .dah-dialog-empty {
+    margin: 0;
+    padding: 12px 8px;
+    font-size: 13px;
+    line-height: 20px;
+    color: var(--dsw-alias-label-tertiary);
+  }
+  /* The host Modal renders its footer as the card's last child, after the content column. */
+  .dah-dialog > :last-child:not(.dah-dialog-content) {
+    padding: 12px 24px 16px;
+    border-block-start: .5px solid var(--dsw-alias-border-l3);
+  }
+  .dah-dialog-count {
+    font-size: 12px;
+    line-height: 18px;
+    font-variant-numeric: tabular-nums;
+    color: var(--dsw-alias-label-tertiary);
+  }
+  @media (max-width: 640px) {
+    .dah.dah-dialog {
+      width: 100%;
+      block-size: 100%;
+    }
+  }
+`
+
+export const STYLES = SHARED_STYLES + FOOTER_STYLES

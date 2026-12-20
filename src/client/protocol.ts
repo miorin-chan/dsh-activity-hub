@@ -53,6 +53,8 @@ export interface ActivitySourceStatus {
 export interface ActivitySurfaceState {
   readonly wide: boolean
   readonly popoverOpen: boolean
+  /** The dialog surface shows the same list over the page; sources predating it never read it. */
+  readonly dialogOpen: boolean
   readonly listVisible: boolean
 }
 

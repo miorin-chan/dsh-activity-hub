@@ -3,4 +3,5 @@ service launch proposals, and other plugins that register with `sidebarActivityH
 
 Status dots show urgency, trailing tags show each item's type, and clicking an item delegates directly
 to the source plugin's action or review overlay.
+Press `Mod+Shift+E` to open the same list in a dialog styled like the session and workspace dialogs.
 Hide the section when empty, choose whether it starts expanded, or toggle auto-expansion for attention items below.

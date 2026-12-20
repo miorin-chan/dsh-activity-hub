@@ -5,17 +5,20 @@ import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
+import { ActivityDialog, createDialogControls } from './dialog.js'
 import { createActivityHub } from './hub.js'
 import { LABELS, NS } from './locale.js'
 import { createPreferencesStore } from './preferences.js'
 import { ACTIVITY_HUB_SERVICE } from './protocol.js'
 import { registerSettings } from './settings.js'
+import { installDialogShortcut } from './shortcut.js'
 import { ActivityFooter, ActivityShortcut } from './view.js'
 
 export const inject = ['locale', 'slots', 'layout']
 
 const FOOTER_SLOT = 'sidebar.footer.action'
 const SHORTCUT_SLOTS = ['shell.overlay', 'conversation.session.header.utilities'] as const
+const DIALOG_SLOT = 'shell.overlay'
 
 export function apply(ctx: Context): void {
   ctx.effect(() => ctx.locale.register(NS, LABELS), `${NS}: locale`)
@@ -33,6 +36,19 @@ export function apply(ctx: Context): void {
   }, `${NS}: service`)
 
   registerSettings(ctx, prefs)
+
+  const dialog = createDialogControls()
+  ctx.effect(() => ctx.slots.inject(DIALOG_SLOT, () => ctx.slots.register({
+    name: DIALOG_SLOT,
+    id: `${NS}-dialog`,
+    order: 90,
+    locale: NS,
+  }, ({ t }) => createElement(ActivityDialog, { hub, dialog, t }))), `${NS}: dialog`)
+
+  // Optional: a shell without the shortcuts service keeps the sidebar hub and loses only the dialog.
+  ctx.inject(['shortcuts'], scope => {
+    scope.effect(() => installDialogShortcut(scope, dialog), `${NS}: dialog shortcut`)
+  })
 
   let pageExpanded = prefs.getSnapshot().defaultExpanded
   const onExpandedChange = (next: boolean): void => {
@@ -70,5 +86,6 @@ export function apply(ctx: Context): void {
 }
 
 export { createActivityHub, footerState } from './hub.js'
+export { createDialogControls } from './dialog.js'
 export { createPreferencesStore, PREF_KEYS } from './preferences.js'
 export * from './protocol.js'

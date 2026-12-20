@@ -9,7 +9,8 @@
 
 中控台为纯 Client 侧插件（`src/host/index.ts` 为空壳），通过 `ctx.provide('sidebarActivityHub', api)` 暴露 v1 服务，
 并注册 `sidebar.footer.action`（`order: 90`）、`shell.overlay`（`order: 90`）、
-`conversation.session.header.utilities`（`order: 90`）与 `plugins.bundle.config`。
+`conversation.session.header.utilities`（`order: 90`）与 `plugins.bundle.config`，
+另注册 `shell.overlay`（`id: dsh-activity-hub-dialog`，`order: 90`）承载[浮窗版本](#浮窗版本)。
 
 采集插件通过运行时 `ctx.inject(['sidebarActivityHub'], scope => ...)` 可选接入中控台。
 校验 `version === 1` 后调用 `registerSource(source)`，无需在 `package.json` 的 `dsh.client.inject` 中声明依赖。
@@ -43,7 +44,7 @@
 旧版中控台没有该方法，依赖互斥的插件应保留原生入口。
 
 - **懒订阅**：声明 `subscribeWhen: 'surface-visible'` 的来源仅在 `surface.listVisible`（宽侧栏或窄轨弹出
-  层打开）为 `true` 时挂载订阅；声明 `'always'`（默认）的来源在侧栏收起时持续活跃以驱动窄轨徽标和窄屏快捷入口。
+  层或浮窗打开）为 `true` 时挂载订阅；声明 `'always'`（默认）的来源在侧栏收起时持续活跃以驱动窄轨徽标和窄屏快捷入口。
 - **专属浮层**：采集源可通过 `onActivate` 获知被点击的 `rowElement`、原始事件、`closePopover` 与 `focusHeading`，
   并通过 `renderOverlay` 在中控台的独立 ErrorBoundary 中渲染自定义弹窗，同时利用 `keepMounted` 阻止空态提前卸载浮层。
 - **偏好存储**：使用浏览器 `localStorage` 键 `dsh.activity-hub.hide-when-empty.v1`、
@@ -64,6 +65,25 @@
   `context.focusFallback` 供弹窗关闭回退焦点时优先调用；若侧栏自身重新激活任意条目，则清除外部回退焦点。
 - `suppressAutoExpand()`：以引用计数方式临时抑制新待处理项到达时自动展开中控台列表，返回幂等释放函数；
   抑制期间仍照常推进已见键集合，释放后不会回补弹出旧条目。
+
+### 浮窗版本
+
+浮窗用原生 `Modal` 渲染并注册在 `shell.overlay`（`id: dsh-activity-hub-dialog`），
+卡片尺寸与列表分栏沿用工作区切换器的会话、工作区弹窗。
+快捷键命令 `activityHub.dialog` 默认 `Mod+Shift+E`（桌面三平台与 macOS / Windows Web），
+浮窗把自己的快捷键作用域命名为 `dsh-activity-hub`，同一组按键可关闭它。
+其他插件可声明在该作用域内继续响应快捷键；工作区切换器的会话与工作区弹窗即叠在浮窗之上。
+注册失败时只告警，侧栏与浮窗入口照常工作。
+
+- **呈现面状态**：`ActivitySurfaceState` 新增 `dialogOpen`；浮窗打开期间 `listVisible` 为 `true`，
+  按需加载的来源保持订阅，关闭后断开。
+  既有采集源无需改动。
+- **浮层归属**：中控台记录最近一次点击来自侧栏还是浮窗，只由那一面渲染 `renderOverlay`，避免同一浮层出现两份。
+  浮窗关闭时把归属交回侧栏。外部呈现面的点击仍由侧栏承载。
+- **点击与菜单**：浮窗条目的 `surface` 为 `'overlay'`；`closePopover()` 关闭浮窗，
+  因此跳转类条目和浮层里的「打开会话」会带着用户离开列表。
+  浮窗内的 `onContextMenu` 收到的 `closePopover` 为空操作，菜单原地打开。
+- **自动展开**：浮窗打开期间通过 `suppressAutoExpand()` 抑制侧栏自动展开，关闭后释放。
 
 ## 验证命令
 

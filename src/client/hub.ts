@@ -21,6 +21,9 @@ const URGENCY_RANK: Record<ActivityUrgency, number> = { attention: 4, warning: 3
 
 export type HubRow = ActivityRow
 
+/** The surface that hosts a source's overlay: the sidebar footer (with its rail popover) or the dialog. */
+export type OverlayOwner = 'footer' | 'dialog'
+
 interface HubStatusNotice {
   readonly sourceId: string
   readonly message: string
@@ -43,6 +46,7 @@ interface HubProjection {
   readonly attentionKeys: readonly string[]
   readonly attentionRevision: number
   readonly autoExpandSuppressed: boolean
+  readonly overlayOwner: OverlayOwner
 }
 
 export function footerState(view: HubProjection, wide: boolean, hideWhenEmpty: boolean) {
@@ -70,8 +74,9 @@ export interface ActivityHubController {
   readonly projection: ReadableSource<HubProjection>
   setWide(wide: boolean): void
   setPopoverOpen(open: boolean): void
-  activate(sourceId: string, itemId: string, context: ActivityActivateContext, expected?: ActivityItem): void
-  contextMenu(sourceId: string, itemId: string, context: ActivityActivateContext, expected: ActivityItem): boolean
+  setDialogOpen(open: boolean): void
+  activate(sourceId: string, itemId: string, context: ActivityActivateContext, expected?: ActivityItem, owner?: OverlayOwner): void
+  contextMenu(sourceId: string, itemId: string, context: ActivityActivateContext, expected: ActivityItem, owner?: OverlayOwner): boolean
   runFocusFallback(): boolean
   dispose(): void
 }
@@ -107,6 +112,7 @@ function project(
   previous?: HubProjection,
   handoff = false,
   autoExpandSuppressed = false,
+  overlayOwner: OverlayOwner = 'footer',
 ): HubProjection {
   const rows: HubRow[] = []
   const receipts: HubRow[] = []
@@ -154,7 +160,7 @@ function project(
   }
   return {
     rows, total, tone, attentionKeys, attentionRevision, keepMounted, statuses, overlays, hasLazySource, incomplete,
-    autoExpandSuppressed,
+    autoExpandSuppressed, overlayOwner,
   }
 }
 
@@ -209,7 +215,8 @@ export function createActivityHub(): ActivityHubController {
   let disposed = false
   let changingSources = false
   let changed = false
-  let surface: ActivitySurfaceState = { wide: false, popoverOpen: false, listVisible: false }
+  let overlayOwner: OverlayOwner = 'footer'
+  let surface: ActivitySurfaceState = { wide: false, popoverOpen: false, dialogOpen: false, listVisible: false }
   let projection = project([])
   let feedSnapshot: ActivityFeedSnapshot = {
     rows: projection.rows,
@@ -222,7 +229,7 @@ export function createActivityHub(): ActivityHubController {
 
   function rebuild(handoff = false) {
     if (disposed || changingSources) return
-    projection = project(sources.values(), projection, handoff, autoExpandSuppressors.size > 0)
+    projection = project(sources.values(), projection, handoff, autoExpandSuppressors.size > 0, overlayOwner)
     // Only the footer consumes status, overlay retention and expansion policy. Every new
     // registration or reattachment gets fresh item identities even if its labels match.
     const { rows, attentionKeys, attentionRevision } = projection
@@ -313,11 +320,18 @@ export function createActivityHub(): ActivityHubController {
     rebuild(handoff)
   }
 
-  function updateSurface(wide: boolean, popoverOpen: boolean) {
-    if (disposed || (surface.wide === wide && surface.popoverOpen === popoverOpen)) return
+  function updateSurface(wide: boolean, popoverOpen: boolean, dialogOpen: boolean) {
+    if (disposed || (surface.wide === wide && surface.popoverOpen === popoverOpen && surface.dialogOpen === dialogOpen)) return
     const wasVisible = surface.listVisible
-    surface = { wide, popoverOpen, listVisible: wide || popoverOpen }
-    if (wasVisible === surface.listVisible) return surfaces.notify()
+    surface = { wide, popoverOpen, dialogOpen, listVisible: wide || popoverOpen || dialogOpen }
+    // A closed dialog leaves any overlay it still hosts to the sidebar surfaces, which stay mounted.
+    const handedOff = !dialogOpen && overlayOwner === 'dialog'
+    if (handedOff) overlayOwner = 'footer'
+    if (wasVisible === surface.listVisible) {
+      surfaces.notify()
+      if (handedOff) rebuild()
+      return
+    }
     // Sample after collectors start loading. Detach before they clear cached data on close.
     if (surface.listVisible) surfaces.notify()
     for (const entry of sources.values()) {
@@ -344,16 +358,22 @@ export function createActivityHub(): ActivityHubController {
   }
 
   function dispatch(action: 'onActivate' | 'onContextMenu', sourceId: string, itemId: string,
-    context: ActivityActivateContext, expected?: ActivityItem, fallback?: () => void): boolean {
+    context: ActivityActivateContext, expected?: ActivityItem, fallback?: () => void, owner: OverlayOwner = 'footer'): boolean {
     const entry = sources.get(sourceId)
     if (disposed || changingSources || !entry?.enabled || !entry.items.some(item => item.id === itemId
       && item.interactive && (!expected || item === expected))) return false
     if (action === 'onActivate') focusFallback = fallback
+    const handler = entry.source[action]
+    if (typeof handler !== 'function') return false
+    // The surface that opens an overlay hosts it, so the other surface must not render a second copy.
+    const owned = owner !== overlayOwner
+    if (owned) overlayOwner = owner
     try {
-      const handler = entry.source[action]
-      if (typeof handler !== 'function') return false
-      Promise.resolve(handler.call(entry.source, itemId, context)).catch(() => {})
+      // A dialog keeps its own context menu in place; only leaving the list closes it.
+      const surfaceContext = action === 'onContextMenu' && owner === 'dialog' ? { ...context, closePopover: () => {} } : context
+      Promise.resolve(handler.call(entry.source, itemId, surfaceContext)).catch(() => {})
     } catch { /* Isolate collector errors. */ }
+    if (owned) rebuild()
     return true
   }
 
@@ -406,14 +426,16 @@ export function createActivityHub(): ActivityHubController {
   return {
     api,
     projection: views.source,
-    setWide: wide => updateSurface(wide, !wide && surface.popoverOpen),
-    setPopoverOpen: open => updateSurface(surface.wide, open),
-    activate: (sourceId, itemId, context, expected) => dispatch('onActivate', sourceId, itemId, context, expected, undefined),
-    contextMenu: (sourceId, itemId, context, expected) => dispatch('onContextMenu', sourceId, itemId, context, expected),
+    setWide: wide => updateSurface(wide, !wide && surface.popoverOpen, surface.dialogOpen),
+    setPopoverOpen: open => updateSurface(surface.wide, open, surface.dialogOpen),
+    setDialogOpen: open => updateSurface(surface.wide, surface.popoverOpen, open),
+    activate: (sourceId, itemId, context, expected, owner) => dispatch('onActivate', sourceId, itemId, context, expected, undefined, owner),
+    contextMenu: (sourceId, itemId, context, expected, owner) => dispatch('onContextMenu', sourceId, itemId, context, expected, undefined, owner),
     runFocusFallback,
     dispose() {
       disposed = true
       focusFallback = undefined
+      overlayOwner = 'footer'
       autoExpandSuppressors.clear()
       for (const entry of sources.values()) suspend(entry)
       sources.clear()

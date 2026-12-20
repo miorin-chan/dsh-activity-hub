@@ -5,7 +5,7 @@ import type { PanelInfo } from '@deepseek-ai/dsh-client-ui-layout/client'
 import { IconLayersOutlineMedium, IconTriangleRightFillRegular, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { observeSidebarFooterSpace } from '@miorin/dsh-sidebar-anchors'
-import { footerState, type ActivityHubController, type HubRow } from './hub.js'
+import { footerState, type ActivityHubController, type HubRow, type OverlayOwner } from './hub.js'
 import type { NS } from './locale.js'
 import type { PreferencesStore } from './preferences.js'
 import type { ActivityActivateContext, ActivityOverlayContext } from './protocol.js'
@@ -13,7 +13,13 @@ import { STYLES } from './styles.js'
 
 type Common = PropsLocale<typeof NS> & { hub: ActivityHubController }
 
-class SourceBoundary extends Component<{ children: ReactElement }, { crashed: boolean, renderer: ReactElement['type'] }> {
+/** One list surface's identity: the wide sidebar, its rail popover, or the dialog. */
+export interface ActivitySurfaceContext extends ActivityOverlayContext {
+  readonly surface: ActivityActivateContext['surface']
+  readonly owner: OverlayOwner
+}
+
+export class SourceBoundary extends Component<{ children: ReactElement }, { crashed: boolean, renderer: ReactElement['type'] }> {
   state = { crashed: false, renderer: this.props.children.type }
   static getDerivedStateFromProps({ children }: { children: ReactElement }, state: SourceBoundary['state']) {
     return state.renderer === children.type ? null : { crashed: false, renderer: children.type }
@@ -45,16 +51,16 @@ export function ActivityShortcut({ ctx, hub, t, overlay, usePanelInfo }: Common 
   </>
 }
 
-function RowItem({ row, hub, context }: {
+export function RowItem({ row, hub, context }: {
   row: HubRow
   hub: ActivityHubController
-  context: ActivityOverlayContext
+  context: ActivitySurfaceContext
 }) {
   const { item } = row
   const keyboardMenu = useRef(false)
   const rowContext = (rowElement: HTMLButtonElement, event: MouseEvent): ActivityActivateContext => ({
     rowElement, event,
-    surface: context.wide ? 'sidebar' : 'popover',
+    surface: context.surface,
     closePopover: context.closePopover,
     focusHeading: context.focusHeading,
   })
@@ -84,14 +90,14 @@ function RowItem({ row, hub, context }: {
           title={tooltip}
           onClick={event => {
             if (event.detail > 1) return
-            hub.activate(row.sourceId, item.id, rowContext(event.currentTarget, event.nativeEvent), item)
+            hub.activate(row.sourceId, item.id, rowContext(event.currentTarget, event.nativeEvent), item, context.owner)
           }}
           onPointerDown={() => { keyboardMenu.current = false }}
           onContextMenu={event => {
             if (event.defaultPrevented) return
             // Some engines also send a native contextmenu after the keyboard shortcut.
             if (!keyboardMenu.current && !hub.contextMenu(row.sourceId, item.id,
-              rowContext(event.currentTarget, event.nativeEvent), item)) return
+              rowContext(event.currentTarget, event.nativeEvent), item, context.owner)) return
             keyboardMenu.current = false
             event.preventDefault()
             event.stopPropagation()
@@ -104,7 +110,7 @@ function RowItem({ row, hub, context }: {
               const button = event.currentTarget
               const Mouse = button.ownerDocument.defaultView?.MouseEvent ?? MouseEvent
               const menu = new Mouse('contextmenu', { shiftKey: event.shiftKey })
-              keyboardMenu.current = hub.contextMenu(row.sourceId, item.id, rowContext(button, menu), item)
+              keyboardMenu.current = hub.contextMenu(row.sourceId, item.id, rowContext(button, menu), item, context.owner)
             }
             if (!keyboardMenu.current) return
             event.preventDefault()
@@ -188,10 +194,16 @@ export function ActivityFooter({ hub, prefs, t, wide, initialExpanded, onExpande
     headingRef.current?.focus({ preventScroll: true })
   }
 
-  const overlayContext: ActivityOverlayContext = { wide, closePopover, focusHeading }
-  const overlays = projection.overlays.map(({ sourceId, renderOverlay: Overlay }) =>
-    <SourceBoundary key={sourceId}><Overlay {...overlayContext} /></SourceBoundary>,
-  )
+  const overlayContext: ActivitySurfaceContext = {
+    wide, closePopover, focusHeading,
+    surface: wide ? 'sidebar' : 'popover',
+    owner: 'footer',
+  }
+  // The surface that opened a source's overlay hosts it; the other one must not render a second copy.
+  const overlays = projection.overlayOwner === 'footer'
+    ? projection.overlays.map(({ sourceId, renderOverlay: Overlay }) =>
+        <SourceBoundary key={sourceId}><Overlay {...overlayContext} /></SourceBoundary>)
+    : null
 
   if (shouldHide) return overlays
 

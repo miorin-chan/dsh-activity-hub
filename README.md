@@ -32,6 +32,12 @@ then open **Plugins → Add plugin** and select this directory (or install throu
   The rail keeps a button to reconnect even with **Hide when empty** enabled.
   If a source is loading or offline and there are no items to count, the rail shows only the icon.
   On narrow screens, a header shortcut appears while attention items are waiting.
+- Press **Mod+Shift+E** (`⌘⇧E` on macOS, `Ctrl+Shift+E` elsewhere) to open or close the Activity hub dialog,
+  styled like the session and workspace dialogs.
+  Rebind it in **Settings → Shortcuts**; Linux Web starts unbound.
+  The dialog shares the sidebar list's order, total, and row actions,
+  and keeps on-demand sources connected while it is open.
+  Arrow keys move between rows, Enter or Space runs the focused row, and jumping to another session closes the dialog.
 
 ## Limits
 

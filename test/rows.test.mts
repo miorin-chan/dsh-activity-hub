@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { test, type TestContext } from 'node:test'
 import { JSDOM } from 'jsdom'
-import { act, createElement as h, useState } from 'react'
+import { act, createElement as h, Fragment, useState } from 'react'
 import type { ActivityActivateContext, ActivityItem, SidebarActivityHubV1 } from '../src/client/protocol.js'
 
 const require = createRequire(import.meta.url)
@@ -13,7 +13,18 @@ const { createRoot } = await import('react-dom/client')
 let client: typeof import('../src/client/index.js')
 window.__ModuleLoader__ = { load({ factory }) {
   client = factory((id: string) => id === '@deepseek-ai/dsh-client-ui-primitives'
-    ? { IconLayersOutlineMedium: () => null, IconTriangleRightFillRegular: () => null, Tooltip: ({ children }) => children }
+    ? {
+      IconLayersOutlineMedium: () => null,
+      IconTriangleRightFillRegular: () => null,
+      Tooltip: ({ children }) => children,
+      // The host Modal reduced to its contract: a card with a close control, the body, and the footer.
+      Modal: ({ open, onClose, title, closeLabel, className, contentClassName, children, footer }) => open
+        ? h('div', { className, role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
+            h('button', { type: 'button', 'aria-label': closeLabel, onClick: onClose }),
+            h('div', { className: contentClassName }, children),
+            footer)
+        : null,
+    }
     : require(id))
 } }
 await import('../client.js')
@@ -24,15 +35,25 @@ function mount(t: TestContext) {
   const stops: (() => void)[] = []
   let service!: SidebarActivityHubV1
   let Footer
+  let Dialog
+  let command: { resolve(context: { modal: string | null, region: string }): { status: string, run?: () => void } } | undefined
   window.localStorage.setItem(client.PREF_KEYS.hideWhenEmpty, 'true')
   client.apply({
     effect: install => stops.push(install()),
+    inject(_deps, install) {
+      install({
+        effect: install => stops.push(install()),
+        locale: { bind: () => (key: string) => key },
+        shortcuts: { register(registered) { command = registered; return () => { command = undefined } } },
+      })
+    },
     provide(_, value) { service = value; return () => {} },
     locale: { register: () => () => {} },
     slots: {
       inject: (_, start) => start(),
-      register({ name }, component) {
+      register({ name, id }, component) {
         if (name === 'sidebar.footer.action') Footer = component
+        if (id === 'dsh-activity-hub-dialog') Dialog = component
         return () => {}
       },
     },
@@ -42,9 +63,15 @@ function mount(t: TestContext) {
     for (const stop of stops.reverse()) stop()
     window.localStorage.clear()
   })
-  return { service, errors, render: (wide: boolean) => act(async () => {
-    root.render(h(Footer, { wide, t: (key: string) => key }))
-  }) }
+  const translate = (key: string) => key
+  return {
+    service, errors,
+    /** Render the dialog alone, or beside the sidebar footer when `wide` is set. */
+    render: (wide?: boolean) => act(async () => {
+      root.render(h(Fragment, null, wide === undefined ? null : h(Footer, { wide, t: translate }), h(Dialog, { t: translate })))
+    }),
+    toggle: () => act(async () => { command!.resolve({ modal: null, region: 'page' }).run!() }),
+  }
 }
 
 function feed<T>(initial: T) {
@@ -171,4 +198,117 @@ test('info and active rows preserve manual collapse until a fresh attention requ
   assert.equal(heading.getAttribute('aria-expanded'), 'false')
   await items.update([{ ...item, urgency: 'attention' }])
   assert.equal(heading.getAttribute('aria-expanded'), 'true')
+})
+
+test('the dialog mirrors the list, wakes lazy sources, and closes when a source leaves it', async t => {
+  const { service, render, toggle } = mount(t)
+  const items = feed<ActivityItem[]>([item])
+  const activated: ActivityActivateContext[] = []
+  const menus: ActivityActivateContext[] = []
+  service.registerSource({ id: 'pages', items, subscribeWhen: 'surface-visible',
+    onActivate: (_id, context) => { activated.push(context) },
+    onContextMenu: (_id, context) => { menus.push(context) },
+    renderOverlay: ({ closePopover }) => h('button', { type: 'button', 'aria-label': 'Leave', onClick: closePopover }, 'Leave'),
+  })
+  await render()
+  assert.equal(find('.dah-dialog'), null)
+  assert.equal(service.surface.getSnapshot().listVisible, false)
+
+  await toggle()
+  assert.equal(service.surface.getSnapshot().dialogOpen, true)
+  assert.equal(service.surface.getSnapshot().listVisible, true)
+  const dialog = find('.dah-dialog')
+  assert.equal(dialog.querySelector('.dah-dialog-count').textContent, 'countOne')
+  const row = dialog.querySelector('[data-hub-source="pages"] button.dah-row')
+  await act(async () => { row.click() })
+  assert.deepEqual(activated.map(context => context.surface), ['overlay'])
+  assert.equal(activated[0].rowElement, row)
+  // The source's overlay renders once, beside the card rather than inside it.
+  const overlay = find('button[aria-label="Leave"]')
+  assert.equal(document.querySelectorAll('button[aria-label="Leave"]').length, 1)
+  assert.equal(overlay.closest('.dah-dialog'), null)
+
+  // A context menu opens in place and keeps the dialog.
+  const mouse = new window.MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 })
+  await act(async () => { assert.equal(row.dispatchEvent(mouse), false) })
+  assert.equal(menus.length, 1)
+  assert.notEqual(find('.dah-dialog'), null)
+
+  // Leaving through the overlay closes the dialog and puts the lazy source back to sleep.
+  await act(async () => { overlay.click() })
+  assert.equal(find('.dah-dialog'), null)
+  assert.equal(service.surface.getSnapshot().dialogOpen, false)
+  assert.equal(service.surface.getSnapshot().listVisible, false)
+
+  // The shortcut and the close control toggle and dismiss the same dialog.
+  await toggle()
+  assert.notEqual(find('.dah-dialog'), null)
+  await act(async () => find('.dah-dialog button[aria-label="close"]').click())
+  assert.equal(find('.dah-dialog'), null)
+  await toggle()
+  await toggle()
+  assert.equal(find('.dah-dialog'), null)
+})
+
+test('only the surface that opened an overlay hosts it, and a closed dialog hands it back', async t => {
+  const { service, render, toggle } = mount(t)
+  const items = feed<ActivityItem[]>([item])
+  service.registerSource({ id: 'pages', items, renderOverlay: () => h('div', { 'data-overlay': 'pages' }, 'Overlay') })
+  await render(true)
+  assert.equal(document.querySelectorAll('[data-overlay="pages"]').length, 1)
+  await toggle()
+  await act(async () => { find('.dah-dialog [data-hub-source="pages"] button.dah-row').click() })
+  assert.equal(document.querySelectorAll('[data-overlay="pages"]').length, 1)
+  assert.equal(find('[data-overlay="pages"]').closest('.dah-dialog'), null)
+  // Closing the dialog returns the overlay to the sidebar footer.
+  await act(async () => find('.dah-dialog button[aria-label="close"]').click())
+  assert.equal(find('.dah-dialog'), null)
+  assert.equal(document.querySelectorAll('[data-overlay="pages"]').length, 1)
+  assert.equal(find('[data-overlay="pages"]').closest('.dah'), null)
+})
+
+test('a new attention item stays out of the collapsed sidebar while the dialog is open', async t => {
+  const { service, render, toggle } = mount(t)
+  const items = feed<ActivityItem[]>([item])
+  service.registerSource({ id: 'pages', items })
+  await render(true)
+  await act(async () => find('.dah-heading').click())
+  assert.equal(find('.dah-heading').getAttribute('aria-expanded'), 'false')
+  await toggle()
+  await items.update([item, { ...item, id: 'waiting', urgency: 'attention' }])
+  assert.equal(find('.dah-heading').getAttribute('aria-expanded'), 'false')
+  assert.ok(find('.dah-dialog [data-hub-source="pages"] button.dah-row'))
+  await act(async () => find('.dah-dialog button[aria-label="close"]').click())
+  await items.update([item, { ...item, id: 'next', urgency: 'attention' }])
+  assert.equal(find('.dah-heading').getAttribute('aria-expanded'), 'true')
+})
+
+test('arrow keys walk the dialog rows without answering a pending request', async t => {
+  const { service, render, toggle } = mount(t)
+  const items = feed<ActivityItem[]>([item, { ...item, id: 'second', current: false }])
+  const activated: string[] = []
+  service.registerSource({ id: 'pages', items, onActivate: id => { activated.push(id) } })
+  await render()
+  await toggle()
+  const body = find('.dah-dialog-body')
+  const rows = [...body.querySelectorAll('button.dah-row')]
+  const key = (key: string) => body.dispatchEvent(new window.KeyboardEvent('keydown', { bubbles: true, cancelable: true, key }))
+  assert.equal(rows.length, 2)
+  assert.equal(key('Enter'), true)
+  assert.equal(key('ArrowDown'), false)
+  assert.equal(document.activeElement, rows[0])
+  key('ArrowDown')
+  assert.equal(document.activeElement, rows[1])
+  key('ArrowDown')
+  assert.equal(document.activeElement, rows[1])
+  key('ArrowUp')
+  assert.equal(document.activeElement, rows[0])
+  key('End')
+  assert.equal(document.activeElement, rows[1])
+  key('Home')
+  assert.equal(document.activeElement, rows[0])
+  assert.equal(key('ArrowLeft'), true)
+  assert.deepEqual(activated, [])
+  await act(async () => { rows[1].click() })
+  assert.deepEqual(activated, ['second'])
 })

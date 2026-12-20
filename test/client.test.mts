@@ -50,30 +50,44 @@ function makeObservable<T>(initial: T) {
   }
 }
 
-test('registers service, locale, settings, footer and narrow shortcuts and cleans up symmetrically', () => {
+test('registers service, locale, settings, footer, dialog and shortcut and cleans up symmetrically', () => {
   assert.deepEqual(plugin.inject, ['locale', 'slots', 'layout'])
   const effects: (() => void)[] = []
   const locales = new Map<string, Record<string, Record<string, string>>>()
   const services = new Map<string, unknown>()
   const slots = new Map<string, { opts: Record<string, unknown>, render: unknown }>()
+  const commands: Record<string, unknown>[] = []
+  const effect = (install: () => () => void) => { effects.push(install()) }
+  const locale = {
+    register(ns: string, labels: Record<string, Record<string, string>>) {
+      locales.set(ns, labels)
+      return () => { locales.delete(ns) }
+    },
+    bind: () => (key: string) => key,
+  }
+  const shortcuts = {
+    register(command: Record<string, unknown>) {
+      commands.push(command)
+      return () => { commands.splice(commands.indexOf(command), 1) }
+    },
+  }
 
   plugin.apply({
-    effect(install: () => () => void) { effects.push(install()) },
+    effect,
+    inject(_deps: readonly string[], install: (scope: unknown) => void) {
+      install({ effect, locale, shortcuts })
+    },
     provide(name: string, value: unknown) {
       services.set(name, value)
       return () => { services.delete(name) }
     },
-    locale: {
-      register(ns: string, labels: Record<string, Record<string, string>>) {
-        locales.set(ns, labels)
-        return () => { locales.delete(ns) }
-      },
-    },
+    locale,
     slots: {
       inject: (_name: string, install: () => () => void) => install(),
       register(opts: Record<string, unknown>, render: unknown) {
-        slots.set(String(opts.name), { opts, render })
-        return () => { slots.delete(String(opts.name)) }
+        const key = `${String(opts.name)}#${String(opts.id ?? opts.key)}`
+        slots.set(key, { opts, render })
+        return () => { slots.delete(key) }
       },
     },
     layout: { toggleSidebar() {} },
@@ -90,15 +104,89 @@ test('registers service, locale, settings, footer and narrow shortcuts and clean
 
   const service = services.get(plugin.ACTIVITY_HUB_SERVICE)
   assert.equal(plugin.isActivityHubV1(service), true)
-  assert.equal(slots.get('sidebar.footer.action')?.opts.order, 90)
-  assert.equal(slots.get('shell.overlay')?.opts.order, 90)
-  assert.equal(slots.get('conversation.session.header.utilities')?.opts.order, 90)
-  assert.equal(slots.get('plugins.bundle.config')?.opts.key, '@miorin/dsh-activity-hub')
+  assert.equal(slots.get('sidebar.footer.action#dsh-activity-hub')?.opts.order, 90)
+  assert.equal(slots.get('shell.overlay#dsh-activity-hub')?.opts.order, 90)
+  assert.equal(slots.get('shell.overlay#dsh-activity-hub-dialog')?.opts.order, 90)
+  assert.equal(slots.get('conversation.session.header.utilities#dsh-activity-hub')?.opts.order, 90)
+  assert.equal(slots.get('plugins.bundle.config#@miorin/dsh-activity-hub')?.opts.key, '@miorin/dsh-activity-hub')
+
+  assert.equal(commands.length, 1)
+  const command = commands[0] as {
+    id: string
+    label: () => string
+    defaults: Record<string, unknown>
+    regions: string[]
+    modals: string[]
+    resolve: (context: { modal: string | null, region: string }) => { status: string, run?: () => void }
+  }
+  const binding = { code: 'KeyE', modifiers: ['primary', 'shift'] }
+  assert.equal(command.id, 'activityHub.dialog')
+  assert.equal(command.label(), 'dialogCommand')
+  assert.deepEqual(command.defaults, {
+    'desktop:macos': binding, 'desktop:windows': binding, 'desktop:linux': binding,
+    'web:macos': binding, 'web:windows': binding,
+  })
+  assert.deepEqual(command.regions, ['page', 'editable'])
+  assert.deepEqual(command.modals, ['sidebar', 'dsh-activity-hub'])
+  assert.equal(typeof command.resolve({ modal: null, region: 'page' }).run, 'function')
+  assert.equal(command.resolve({ modal: 'dsh-activity-hub', region: 'editable' }).status, 'handled')
+  assert.equal(command.resolve({ modal: 'sidebar', region: 'page' }).status, 'handled')
+  assert.equal(command.resolve({ modal: 'other', region: 'page' }).status, 'pass')
+  assert.equal(command.resolve({ modal: null, region: 'terminal' }).status, 'pass')
 
   for (const dispose of effects.reverse()) dispose()
   assert.equal(locales.size, 0)
   assert.equal(services.size, 0)
   assert.equal(slots.size, 0)
+  assert.equal(commands.length, 0)
+})
+
+test('a rejected shortcut registration keeps the sidebar hub and the dialog slot', () => {
+  const warnings: unknown[] = []
+  const warn = console.warn
+  console.warn = (...args: unknown[]) => { warnings.push(args[0]) }
+  const ids: string[] = []
+  try {
+    plugin.apply({
+      effect: (install: () => () => void) => install(),
+      inject(_deps: readonly string[], install: (scope: unknown) => void) {
+        install({
+          effect: (install: () => () => void) => install(),
+          locale: { bind: () => (key: string) => key },
+          shortcuts: { register() { throw new Error('Conflicting shortcut defaults') } },
+        })
+      },
+      provide: () => () => {},
+      locale: { register: () => () => {} },
+      slots: {
+        inject: (_name: string, install: () => () => void) => install(),
+        register: (opts: Record<string, unknown>) => { ids.push(String(opts.id ?? opts.key)); return () => {} },
+      },
+      layout: { toggleSidebar() {} },
+    } as unknown as Parameters<Client['apply']>[0])
+  } finally {
+    console.warn = warn
+  }
+  assert.deepEqual(ids, [
+    '@miorin/dsh-activity-hub', 'dsh-activity-hub-dialog', 'dsh-activity-hub', 'dsh-activity-hub', 'dsh-activity-hub',
+  ])
+  assert.equal(warnings.length, 1)
+})
+
+test('dialog controls toggle once per call and stop notifying after unsubscribe', () => {
+  const dialog = plugin.createDialogControls()
+  let updates = 0
+  const stop = dialog.subscribe(() => { updates++ })
+  assert.equal(dialog.getSnapshot(), false)
+  dialog.toggle()
+  assert.equal(dialog.getSnapshot(), true)
+  dialog.close()
+  dialog.close()
+  assert.equal(dialog.getSnapshot(), false)
+  assert.equal(updates, 2)
+  stop()
+  dialog.toggle()
+  assert.equal(updates, 2)
 })
 
 test('a brand-colored question remains a pending request alongside an approval', () => {
@@ -709,5 +797,72 @@ test('exposes read-only feed with sessionId, overlay activate with focusFallback
   stopSource()
   assert.equal(feedUpdates, updatesBeforeUnsubscribe)
   assert.deepEqual(hub.api.feed!.getSnapshot().rows, [])
+  hub.dispose()
+})
+
+test('the dialog is a list surface that owns the overlays it opens and hands them back on close', () => {
+  const hub = plugin.createActivityHub()
+  const items = makeObservable<ActivityItem[]>([
+    { id: 'job', title: 'Build', kindLabel: '后台', urgency: 'active', timestamp: 1 },
+  ])
+  const activated: ActivityActivateContext[] = []
+  const menus: ActivityActivateContext[] = []
+  hub.api.registerSource({
+    id: 'jobs', subscribeWhen: 'surface-visible', items,
+    renderOverlay: () => null,
+    onActivate: (_id, context) => { activated.push(context) },
+    onContextMenu: (_id, context) => { menus.push(context) },
+  })
+  const view = () => hub.projection.getSnapshot()
+  const feed = () => hub.api.feed!.getSnapshot()
+  const surface = () => hub.api.surface.getSnapshot()
+  const row = () => view().rows[0]
+  let closed = 0
+  const context = (surface: ActivityActivateContext['surface']): ActivityActivateContext => ({
+    rowElement: {} as HTMLButtonElement, event: {} as MouseEvent, surface,
+    closePopover: () => { closed++ },
+    focusHeading() {},
+  })
+
+  // Collapsed sidebar, dialog closed: a lazy source stays disconnected.
+  assert.equal(items.listenerCount(), 0)
+  assert.equal(surface().listVisible, false)
+
+  hub.setDialogOpen(true)
+  assert.deepEqual([surface().dialogOpen, surface().listVisible], [true, true])
+  assert.equal(items.listenerCount(), 1)
+  assert.equal(view().total, 1)
+  const published = feed()
+
+  // Activation from the dialog moves overlay ownership without republishing the row feed.
+  hub.activate('jobs', 'job', context('overlay'), row().item, 'dialog')
+  assert.deepEqual(activated.map(entry => entry.surface), ['overlay'])
+  assert.equal(view().overlayOwner, 'dialog')
+  assert.equal(feed(), published)
+  activated[0].closePopover()
+  assert.equal(closed, 1)
+
+  // A context menu opens in place: its closePopover must not dismiss the dialog.
+  assert.equal(hub.contextMenu('jobs', 'job', context('overlay'), row().item, 'dialog'), true)
+  assert.equal(view().overlayOwner, 'dialog')
+  menus[0].closePopover()
+  assert.equal(closed, 1)
+
+  // The sidebar and external surfaces take ownership back for their own overlays.
+  hub.activate('jobs', 'job', context('sidebar'), row().item)
+  assert.equal(view().overlayOwner, 'footer')
+  hub.activate('jobs', 'job', context('overlay'), row().item, 'dialog')
+  hub.api.activate!('jobs', 'job', { rowElement: {} as HTMLButtonElement, event: {} as MouseEvent, surface: 'overlay' })
+  assert.equal(view().overlayOwner, 'footer')
+  assert.equal(activated.length, 4)
+
+  // Closing the dialog hands a still-open overlay to the sidebar surfaces and puts lazy sources to sleep.
+  hub.activate('jobs', 'job', context('overlay'), row().item, 'dialog')
+  assert.equal(view().overlayOwner, 'dialog')
+  hub.setDialogOpen(false)
+  assert.equal(view().overlayOwner, 'footer')
+  assert.deepEqual([surface().dialogOpen, surface().listVisible], [false, false])
+  assert.equal(items.listenerCount(), 0)
+  assert.equal(view().total, 0)
   hub.dispose()
 })
