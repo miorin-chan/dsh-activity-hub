@@ -5,7 +5,8 @@ import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
-import { ActivityDialog, createDialogControls } from './dialog.js'
+import { DialogOutlet, getDialogManager } from '@miorin/dsh-dialog'
+import { ActivityDialog } from './dialog.js'
 import { createActivityHub } from './hub.js'
 import { LABELS, NS } from './locale.js'
 import { createPreferencesStore } from './preferences.js'
@@ -37,13 +38,17 @@ export function apply(ctx: Context): void {
 
   registerSettings(ctx, prefs)
 
-  const dialog = createDialogControls()
+  const dialog = getDialogManager().register(NS)
+  ctx.effect(() => () => { dialog.dispose() }, `${NS}: dialog`)
   ctx.effect(() => ctx.slots.inject(DIALOG_SLOT, () => ctx.slots.register({
     name: DIALOG_SLOT,
     id: `${NS}-dialog`,
     order: 90,
     locale: NS,
-  }, ({ t }) => createElement(ActivityDialog, { hub, dialog, t }))), `${NS}: dialog`)
+  }, ({ t }) => createElement(DialogOutlet, {
+    dialog,
+    children: createElement(ActivityDialog, { hub, dialog, t }),
+  }))), `${NS}: dialog`)
 
   // Optional: a shell without the shortcuts service keeps the sidebar hub and loses only the dialog.
   ctx.inject(['shortcuts'], scope => {
@@ -86,6 +91,5 @@ export function apply(ctx: Context): void {
 }
 
 export { createActivityHub, footerState } from './hub.js'
-export { createDialogControls } from './dialog.js'
 export { createPreferencesStore, PREF_KEYS } from './preferences.js'
 export * from './protocol.js'

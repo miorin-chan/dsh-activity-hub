@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- The Activity hub dialog now registers with `@miorin/dsh-dialog` alongside the workspace switcher's session
+  and workspace dialogs.
+  One dialog is visible at a time; another dialog's shortcut replaces the current one,
+  all managed dialogs share the `dsh-dialog` shortcut scope, and closing restores the focus target captured
+  before the first dialog opened.
 - Added the Activity hub dialog: **Mod+Shift+E** (rebindable, unbound on Linux Web) opens the same sorted list,
   total, and row actions in a host Modal styled like the workspace switcher's session and workspace dialogs.
   The dialog keeps on-demand sources connected while open, hosts the source overlays it opens,

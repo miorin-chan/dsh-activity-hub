@@ -4,6 +4,7 @@ import { test, type TestContext } from 'node:test'
 import { JSDOM } from 'jsdom'
 import { act, createElement as h, Fragment, useState } from 'react'
 import type { ActivityActivateContext, ActivityItem, SidebarActivityHubV1 } from '../src/client/protocol.js'
+import { getDialogManager } from '@miorin/dsh-dialog'
 
 const require = createRequire(import.meta.url)
 const { window } = new JSDOM('<body/>', { url: 'https://example.invalid/' })
@@ -248,6 +249,24 @@ test('the dialog mirrors the list, wakes lazy sources, and closes when a source 
   await toggle()
   await toggle()
   assert.equal(find('.dah-dialog'), null)
+})
+
+test('another dialog replaces the activity dialog and the shortcut switches back', async t => {
+  const { service, render, toggle } = mount(t)
+  const items = feed<ActivityItem[]>([item])
+  service.registerSource({ id: 'pages', items })
+  const other = getDialogManager().register('test-other-dialog')
+  t.after(() => { other.dispose() })
+  await render()
+  await toggle()
+  assert.notEqual(find('.dah-dialog'), null)
+  await act(async () => { other.open() })
+  assert.equal(find('.dah-dialog'), null)
+  assert.equal(service.surface.getSnapshot().dialogOpen, false)
+  await toggle()
+  assert.notEqual(find('.dah-dialog'), null)
+  assert.equal(service.surface.getSnapshot().dialogOpen, true)
+  assert.equal(other.isOpen(), false)
 })
 
 test('only the surface that opened an overlay hosts it, and a closed dialog hands it back', async t => {

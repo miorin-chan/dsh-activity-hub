@@ -127,9 +127,9 @@ test('registers service, locale, settings, footer, dialog and shortcut and clean
     'web:macos': binding, 'web:windows': binding,
   })
   assert.deepEqual(command.regions, ['page', 'editable'])
-  assert.deepEqual(command.modals, ['sidebar', 'dsh-activity-hub'])
+  assert.deepEqual(command.modals, ['sidebar', 'dsh-dialog'])
   assert.equal(typeof command.resolve({ modal: null, region: 'page' }).run, 'function')
-  assert.equal(command.resolve({ modal: 'dsh-activity-hub', region: 'editable' }).status, 'handled')
+  assert.equal(command.resolve({ modal: 'dsh-dialog', region: 'editable' }).status, 'handled')
   assert.equal(command.resolve({ modal: 'sidebar', region: 'page' }).status, 'handled')
   assert.equal(command.resolve({ modal: 'other', region: 'page' }).status, 'pass')
   assert.equal(command.resolve({ modal: null, region: 'terminal' }).status, 'pass')
@@ -146,9 +146,10 @@ test('a rejected shortcut registration keeps the sidebar hub and the dialog slot
   const warn = console.warn
   console.warn = (...args: unknown[]) => { warnings.push(args[0]) }
   const ids: string[] = []
+  const stops: (() => void)[] = []
   try {
     plugin.apply({
-      effect: (install: () => () => void) => install(),
+      effect: (install: () => () => void) => { const stop = install(); stops.push(stop); return stop },
       inject(_deps: readonly string[], install: (scope: unknown) => void) {
         install({
           effect: (install: () => () => void) => install(),
@@ -166,27 +167,12 @@ test('a rejected shortcut registration keeps the sidebar hub and the dialog slot
     } as unknown as Parameters<Client['apply']>[0])
   } finally {
     console.warn = warn
+    for (const stop of stops.reverse()) stop()
   }
   assert.deepEqual(ids, [
     '@miorin/dsh-activity-hub', 'dsh-activity-hub-dialog', 'dsh-activity-hub', 'dsh-activity-hub', 'dsh-activity-hub',
   ])
   assert.equal(warnings.length, 1)
-})
-
-test('dialog controls toggle once per call and stop notifying after unsubscribe', () => {
-  const dialog = plugin.createDialogControls()
-  let updates = 0
-  const stop = dialog.subscribe(() => { updates++ })
-  assert.equal(dialog.getSnapshot(), false)
-  dialog.toggle()
-  assert.equal(dialog.getSnapshot(), true)
-  dialog.close()
-  dialog.close()
-  assert.equal(dialog.getSnapshot(), false)
-  assert.equal(updates, 2)
-  stop()
-  dialog.toggle()
-  assert.equal(updates, 2)
 })
 
 test('a brand-colored question remains a pending request alongside an approval', () => {

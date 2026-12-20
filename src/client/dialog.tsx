@@ -2,36 +2,11 @@ import { useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 import type { KeyboardEvent } from 'react'
 import { Modal } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
+import { DIALOG_MODAL, type DialogHandle } from '@miorin/dsh-dialog'
 import type { ActivityHubController } from './hub.js'
 import { NS } from './locale.js'
-import type { ReadableSource } from './protocol.js'
 import { DIALOG_STYLES, SHARED_STYLES } from './styles.js'
 import { RowItem, SourceBoundary, type ActivitySurfaceContext } from './view.js'
-
-/** Whether the dialog is open. The shortcut toggles it; every dismissal closes it. */
-export interface DialogControls extends ReadableSource<boolean> {
-  toggle(): void
-  close(): void
-}
-
-export function createDialogControls(): DialogControls {
-  let open = false
-  const listeners = new Set<() => void>()
-  const set = (next: boolean): void => {
-    if (open === next) return
-    open = next
-    for (const listener of listeners) listener()
-  }
-  return {
-    getSnapshot: () => open,
-    subscribe(listener) {
-      listeners.add(listener)
-      return () => { listeners.delete(listener) }
-    },
-    toggle: () => set(!open),
-    close: () => set(false),
-  }
-}
 
 /** Arrow keys and Home/End walk the interactive rows; Enter and Space keep each button's own behavior. */
 function moveFocus(event: KeyboardEvent<HTMLDivElement>): void {
@@ -53,29 +28,27 @@ function moveFocus(event: KeyboardEvent<HTMLDivElement>): void {
 
 /**
  * The Activity hub as a dialog over the page: the same sorted rows, counts, and source
- * overlays as the sidebar list, in the host Modal that the workspace switcher's session and
- * workspace dialogs also use. The list keeps keyboard focus until the user moves it to a row,
- * so opening the dialog and pressing Enter never answers a pending request.
+ * overlays as the sidebar list, mounted by DialogOutlet while this provider is active.
+ * The list keeps keyboard focus until the user moves it to a row, so opening the dialog
+ * and pressing Enter never answers a pending request.
  */
 export function ActivityDialog({ hub, dialog, t }: PropsLocale<typeof NS> & {
   hub: ActivityHubController
-  dialog: DialogControls
+  dialog: DialogHandle
 }) {
-  const open = useSyncExternalStore(dialog.subscribe, dialog.getSnapshot)
   const projection = useSyncExternalStore(hub.projection.subscribe, hub.projection.getSnapshot)
   const bodyRef = useRef<HTMLDivElement>(null)
 
   // An open dialog is a list surface: lazy sources stay connected, and a new attention item is
   // already visible here, so the sidebar list stays as the user left it.
   useLayoutEffect(() => {
-    hub.setDialogOpen(open)
-    if (!open) return () => hub.setDialogOpen(false)
+    hub.setDialogOpen(true)
     const release = hub.api.suppressAutoExpand?.()
     return () => {
       release?.()
       hub.setDialogOpen(false)
     }
-  }, [hub, open])
+  }, [hub])
 
   const focusHeading = (): void => {
     if (hub.runFocusFallback()) return
@@ -89,7 +62,7 @@ export function ActivityDialog({ hub, dialog, t }: PropsLocale<typeof NS> & {
     focusHeading,
   }
   // Only the surface that opened a source's overlay hosts it; the sidebar renders the others.
-  const overlays = open && projection.overlayOwner === 'dialog'
+  const overlays = projection.overlayOwner === 'dialog'
     ? projection.overlays.map(({ sourceId, renderOverlay: Overlay }) =>
         <SourceBoundary key={sourceId}><Overlay {...context} /></SourceBoundary>)
     : null
@@ -98,11 +71,11 @@ export function ActivityDialog({ hub, dialog, t }: PropsLocale<typeof NS> & {
 
   return <>
     <Modal
-      open={open}
+      open
       onClose={dialog.close}
       title={title}
       closeLabel={t('close')}
-      shortcutModal={NS}
+      shortcutModal={DIALOG_MODAL}
       className="dah dah-dialog"
       contentClassName="dah-dialog-content"
       footer={<span className="dah-dialog-count" role="status">

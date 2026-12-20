@@ -9,8 +9,10 @@ Requires DeepSeek Harness Web `0.3.0-rc.4` or compatible `0.3.0` builds.
 
 ## Installation
 
-In a source checkout, run `pnpm install` to build `index.js` and `client.js`,
-then open **Plugins → Add plugin** and select this directory (or install through **List Modular Improvement Plan**).
+In a source checkout, run `pnpm install` to build `index.js` and `client.js`, then open **Plugins → Add plugin**
+and select this directory (or install through **List Modular Improvement Plan**).
+Prepare the shared dialog package with `pnpm --dir ../../packages/dsh-dialog install --frozen-lockfile`
+before installing here in a fresh checkout.
 
 ## Usage
 
@@ -35,6 +37,8 @@ then open **Plugins → Add plugin** and select this directory (or install throu
 - Press **Mod+Shift+E** (`⌘⇧E` on macOS, `Ctrl+Shift+E` elsewhere) to open or close the Activity hub dialog,
   styled like the session and workspace dialogs.
   Rebind it in **Settings → Shortcuts**; Linux Web starts unbound.
+  Session, workspace, and Activity hub dialogs share one slot: pressing another dialog's shortcut switches to it,
+  so only one dialog is visible at a time.
   The dialog shares the sidebar list's order, total, and row actions,
   and keeps on-demand sources connected while it is open.
   Arrow keys move between rows, Enter or Space runs the focused row, and jumping to another session closes the dialog.

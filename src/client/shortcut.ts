@@ -1,6 +1,6 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-client-shortcuts/client'
-import type { DialogControls } from './dialog.js'
+import { DIALOG_MODAL, type DialogHandle } from '@miorin/dsh-dialog'
 import { NS } from './locale.js'
 
 type ShortcutCommand = Parameters<Context['shortcuts']['register']>[0]
@@ -8,10 +8,10 @@ type ShortcutCommand = Parameters<Context['shortcuts']['register']>[0]
 const BINDING = { code: 'KeyE', modifiers: ['primary', 'shift'] } as const
 
 /**
- * Toggle the dialog with Mod+Shift+E. The dialog names its own shortcut scope, so the same
- * keys close it. Linux Web keeps the browser's own Mod+Shift combinations and stays unbound.
+ * Toggle the dialog with Mod+Shift+E. Managed dialogs share the dsh-dialog scope, so the same
+ * keys close or switch to it. Linux Web keeps the browser's own Mod+Shift combinations and stays unbound.
  */
-export function installDialogShortcut(ctx: Context, dialog: DialogControls): () => void {
+export function installDialogShortcut(ctx: Context, dialog: DialogHandle): () => void {
   const t = ctx.locale.bind(NS)
   try {
     return ctx.shortcuts.register({
@@ -23,8 +23,8 @@ export function installDialogShortcut(ctx: Context, dialog: DialogControls): () 
         'web:macos': BINDING, 'web:windows': BINDING,
       },
       regions: ['page', 'editable'],
-      modals: ['sidebar', NS],
-      resolve: ({ modal, region }) => region !== 'terminal' && (modal === null || modal === 'sidebar' || modal === NS)
+      modals: ['sidebar', DIALOG_MODAL],
+      resolve: ({ modal, region }) => region !== 'terminal' && (modal === null || modal === 'sidebar' || modal === DIALOG_MODAL)
         ? { status: 'handled', run: dialog.toggle }
         : { status: 'pass' },
     })
