@@ -110,8 +110,7 @@ and use `tools/dsh-command-test/` to exercise the native menu alongside other co
 ## Verification
 
 - For a fresh checkout, run `pnpm --dir ../../packages/dsh-global-overlay install --frozen-lockfile`
-  before `pnpm install` here so the linked overlay package has built artifacts.
-- Use `npm install` to install dependencies and build a source checkout.
+  before `pnpm install --frozen-lockfile` here so the linked overlay package has built artifacts.
   Run `npm test` to build and test, and `npm run check` to verify types and the local build artifacts.
   `npm pack --dry-run --json` checks the built package.
 - From the workspace root, run `node tools/new-dsh-plugin/cli.mts --check plugins/<id>` to check the manifest,
