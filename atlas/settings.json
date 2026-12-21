@@ -5,6 +5,8 @@
     {
       "id": "surface",
       "control": "switch",
+      "group": "@miorin/dsh-atlas-profile#notify",
+      "keywords": {"en":["auto expand","hide empty"],"zh":["自动展开","无内容时隐藏","默认展开"]},
       "title": {
         "de": "Aktivitätszentrale",
         "en": "Activity hub",
