@@ -50,8 +50,8 @@ function makeObservable<T>(initial: T) {
   }
 }
 
-test('registers service, locale, settings, footer, dialog and shortcut and cleans up symmetrically', () => {
-  assert.deepEqual(plugin.inject, ['locale', 'slots', 'layout'])
+test('registers service, locale, settings, footer, dialog and header pill and cleans up symmetrically', () => {
+  assert.deepEqual(plugin.inject, ['locale', 'slots'])
   const effects: (() => void)[] = []
   const locales = new Map<string, Record<string, Record<string, string>>>()
   const services = new Map<string, unknown>()
@@ -105,9 +105,9 @@ test('registers service, locale, settings, footer, dialog and shortcut and clean
   const service = services.get(plugin.ACTIVITY_HUB_SERVICE)
   assert.equal(plugin.isActivityHubV1(service), true)
   assert.equal(slots.get('sidebar.footer.action#dsh-activity-hub')?.opts.order, 90)
-  assert.equal(slots.get('shell.overlay#dsh-activity-hub')?.opts.order, 90)
+  assert.equal(slots.get('shell.overlay#dsh-activity-hub'), undefined)
   assert.equal(slots.get('shell.overlay#dsh-activity-hub-dialog')?.opts.order, 90)
-  assert.equal(slots.get('conversation.session.header.utilities#dsh-activity-hub')?.opts.order, 90)
+  assert.equal(slots.get('conversation.session.header.utilities#dsh-activity-hub')?.opts.order, -80)
   assert.equal(slots.get('plugins.bundle.config#@miorin/dsh-activity-hub')?.opts.key, '@miorin/dsh-activity-hub')
 
   assert.equal(commands.length, 1)
@@ -170,7 +170,7 @@ test('a rejected shortcut registration keeps the sidebar hub and the dialog slot
     for (const stop of stops.reverse()) stop()
   }
   assert.deepEqual(ids, [
-    '@miorin/dsh-activity-hub', 'dsh-activity-hub-dialog', 'dsh-activity-hub', 'dsh-activity-hub', 'dsh-activity-hub',
+    '@miorin/dsh-activity-hub', 'dsh-activity-hub-dialog', 'dsh-activity-hub', 'dsh-activity-hub',
   ])
   assert.equal(warnings.length, 1)
 })

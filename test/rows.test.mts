@@ -37,6 +37,7 @@ function mount(t: TestContext) {
   let service!: SidebarActivityHubV1
   let Footer
   let Dialog
+  let HeaderPill
   let command: { resolve(context: { modal: string | null, region: string }): { status: string, run?: () => void } } | undefined
   window.localStorage.setItem(client.PREF_KEYS.hideWhenEmpty, 'true')
   client.apply({
@@ -55,6 +56,7 @@ function mount(t: TestContext) {
       register({ name, id }, component) {
         if (name === 'sidebar.footer.action') Footer = component
         if (id === 'dsh-activity-hub-dialog') Dialog = component
+        if (name === 'conversation.session.header.utilities') HeaderPill = component
         return () => {}
       },
     },
@@ -66,11 +68,12 @@ function mount(t: TestContext) {
   })
   const translate = (key: string) => key
   return {
-    service, errors,
+    service, errors, HeaderPill, Dialog,
     /** Render the dialog alone, or beside the sidebar footer when `wide` is set. */
     render: (wide?: boolean) => act(async () => {
       root.render(h(Fragment, null, wide === undefined ? null : h(Footer, { wide, t: translate }), h(Dialog, { t: translate })))
     }),
+    renderTree: (node: ReturnType<typeof h>) => act(async () => { root.render(node) }),
     toggle: () => act(async () => { command!.resolve({ modal: null, region: 'page' }).run!() }),
   }
 }
@@ -330,4 +333,57 @@ test('arrow keys walk the dialog rows without answering a pending request', asyn
   assert.deepEqual(activated, [])
   await act(async () => { rows[1].click() })
   assert.deepEqual(activated, ['second'])
+})
+
+test('right-header pill shows only while collapsed with content, opens the centered dialog, and falls back on blank Hero', async t => {
+  const { service, HeaderPill, Dialog, renderTree } = mount(t)
+  const items = feed<ActivityItem[]>([])
+  service.registerSource({ id: 'pages', items })
+  const translate = (key: string, params?: Record<string, unknown>) =>
+    params ? `${key}:${String(params.n ?? '')}` : key
+
+  const frame = (collapsed: boolean, mode: 'active' | 'blank' | 'global' | 'rightbar') => h(
+    'div',
+    { 'data-sidebar-collapsed': collapsed ? '' : undefined },
+    mode === 'active' && h('div', { 'data-slot': 'conversation.session.header.utilities' }, h(HeaderPill, { t: translate })),
+    mode === 'blank' && h('div', { 'data-conversation-header-corner': '' }, h('button', { type: 'button', id: 'corner-end' }, 'R')),
+    mode === 'rightbar' && h('div', { 'data-rightbar-col': '' }, h('div', { 'data-slot': 'conversation.session.header.utilities' }, h(HeaderPill, { t: translate }))),
+    h('div', { 'data-shell-overlay': '' }, h(Dialog, { t: translate })),
+  )
+
+  // Expanded sidebar or empty hub keeps header clean.
+  await renderTree(frame(false, 'active'))
+  assert.equal(find('[data-dsh-activity-hub-pill]'), null)
+  await renderTree(frame(true, 'active'))
+  assert.equal(find('[data-dsh-activity-hub-pill]'), null)
+
+  // Non-empty hub while collapsed shows pill with count + tone and toggles ActivityDialog.
+  await items.update([{ ...item, urgency: 'attention' }])
+  const pill = find('[data-dsh-activity-hub-pill]') as HTMLButtonElement | null
+  assert.ok(pill)
+  assert.equal(pill.textContent, '1')
+  assert.equal(pill.getAttribute('data-tone'), 'warn')
+  assert.equal(pill.getAttribute('aria-expanded'), 'false')
+  await act(async () => { pill.click() })
+  assert.notEqual(find('.dah-dialog'), null)
+  assert.equal(pill.getAttribute('aria-expanded'), 'true')
+  await act(async () => { pill.click() })
+  assert.equal(find('.dah-dialog'), null)
+
+  // Embedded rightbar conversation never renders a duplicate pill.
+  await renderTree(frame(true, 'rightbar'))
+  assert.equal(find('[data-dsh-activity-hub-pill]'), null)
+
+  // Blank Hero conversation portals the pill before corner controls; global panels omit it.
+  await renderTree(frame(true, 'blank'))
+  const corner = find('[data-conversation-header-corner]')!
+  const blankAnchor = corner.querySelector('[data-dsh-activity-hub-blank]')
+  assert.ok(blankAnchor)
+  assert.equal(blankAnchor.nextElementSibling?.id, 'corner-end')
+  await act(async () => { (blankAnchor.querySelector('[data-dsh-activity-hub-pill]') as HTMLButtonElement).click() })
+  assert.notEqual(find('.dah-dialog'), null)
+  await act(async () => { find('.dah-dialog button[aria-label="close"]').click() })
+
+  await renderTree(frame(true, 'global'))
+  assert.equal(find('[data-dsh-activity-hub-pill]'), null)
 })

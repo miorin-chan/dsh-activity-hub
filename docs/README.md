@@ -7,10 +7,11 @@
 
 ## `sidebarActivityHub` v1 协议与宿主接口
 
-中控台为纯 Client 侧插件（`src/host/index.ts` 为空壳），通过 `ctx.provide('sidebarActivityHub', api)` 暴露 v1 服务，
-并注册 `sidebar.footer.action`（`order: 90`）、`shell.overlay`（`order: 90`）、
-`conversation.session.header.utilities`（`order: 90`）与 `plugins.bundle.config`，
-另注册 `shell.overlay`（`id: dsh-activity-hub-dialog`，`order: 90`）承载[浮窗版本](#浮窗版本)。
+中控台为纯 Client 侧插件（`src/host/index.ts` 为空壳），
+通过 `ctx.provide('sidebarActivityHub', api)` 暴露 v1 服务，并注册 `sidebar.footer.action`（`order: 90`）、
+`conversation.session.header.utilities`（`order: -80`）与 `plugins.bundle.config`，
+另注册 `shell.overlay`（`id: dsh-activity-hub-dialog`，
+`order: 90`）承载[浮窗版本](#浮窗版本)与空白新会话页（Hero）的右侧收起态回退入口。
 
 采集插件通过运行时 `ctx.inject(['sidebarActivityHub'], scope => ...)` 可选接入中控台。
 校验 `version === 1` 后调用 `registerSource(source)`，无需在 `package.json` 的 `dsh.client.inject` 中声明依赖。

@@ -1,4 +1,4 @@
-import { createElement } from 'react'
+import { createElement, Fragment } from 'react'
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
@@ -13,12 +13,12 @@ import { createPreferencesStore } from './preferences.js'
 import { ACTIVITY_HUB_SERVICE } from './protocol.js'
 import { registerSettings } from './settings.js'
 import { installDialogShortcut } from './shortcut.js'
-import { ActivityFooter, ActivityShortcut } from './view.js'
+import { ActivityBlankHeaderPill, ActivityFooter, ActivityHeaderPill, HEADER_ORDER } from './view.js'
 
-export const inject = ['locale', 'slots', 'layout']
+export const inject = ['locale', 'slots']
 
 const FOOTER_SLOT = 'sidebar.footer.action'
-const SHORTCUT_SLOTS = ['shell.overlay', 'conversation.session.header.utilities'] as const
+const HEADER_UTILITIES_SLOT = 'conversation.session.header.utilities'
 const DIALOG_SLOT = 'shell.overlay'
 
 export function apply(ctx: Context): void {
@@ -45,10 +45,15 @@ export function apply(ctx: Context): void {
     id: `${NS}-dialog`,
     order: 90,
     locale: NS,
-  }, ({ t }) => createElement(OverlayOutlet, {
-    overlay: dialog,
-    children: createElement(ActivityDialog, { hub, dialog, t }),
-  }))), `${NS}: dialog`)
+  }, ({ t }) => createElement(
+    Fragment,
+    null,
+    createElement(ActivityBlankHeaderPill, { hub, dialog, t }),
+    createElement(OverlayOutlet, {
+      overlay: dialog,
+      children: createElement(ActivityDialog, { hub, dialog, t }),
+    }),
+  ))), `${NS}: dialog`)
 
   // Optional: a shell without the shortcuts service keeps the sidebar hub and loses only the dialog.
   ctx.inject(['shortcuts'], scope => {
@@ -74,20 +79,16 @@ export function apply(ctx: Context): void {
     onExpandedChange,
   }))), `${NS}: footer`)
 
-  for (const name of SHORTCUT_SLOTS) {
-    ctx.effect(() => ctx.slots.inject(name, () => ctx.slots.register({
-      name,
-      id: NS,
-      order: 90,
-      locale: NS,
-    }, ({ t, usePanelInfo }) => createElement(ActivityShortcut, {
-      ctx,
-      hub,
-      t,
-      overlay: name === 'shell.overlay',
-      usePanelInfo,
-    }))), `${NS}: ${name}`)
-  }
+  ctx.effect(() => ctx.slots.inject(HEADER_UTILITIES_SLOT, () => ctx.slots.register({
+    name: HEADER_UTILITIES_SLOT,
+    id: NS,
+    order: HEADER_ORDER,
+    locale: NS,
+  }, ({ t }) => createElement(ActivityHeaderPill, {
+    hub,
+    dialog,
+    t,
+  }))), `${NS}: ${HEADER_UTILITIES_SLOT}`)
 }
 
 export { createActivityHub, footerState } from './hub.js'

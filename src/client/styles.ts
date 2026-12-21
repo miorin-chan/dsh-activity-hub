@@ -269,53 +269,12 @@ export const FOOTER_STYLES = `
     max-block-size: min(280px, 50dvh);
   }
 
-  /* Narrow-screen attention shortcut */
-  .dah-shortcut {
-    display: none;
-    align-items: center;
-    justify-content: center;
-    gap: 4px;
-    padding: 0 6px;
-    min-block-size: 32px;
-    pointer-events: auto;
-    cursor: pointer;
-    color: var(--dsw-alias-state-warn-primary);
-    background: transparent;
-    border: 0;
-    border-radius: 8px;
-    font-size: 13px;
-    font-variant-numeric: tabular-nums;
-    -webkit-app-region: no-drag;
-  }
-  .dah-shortcut span { display: none; }
-  @media (min-width: 360px) {
-    .dah-shortcut[data-overlay="true"] span {
-      display: block;
-      max-inline-size: 8em;
-      white-space: nowrap;
-      text-overflow: ellipsis;
-      overflow: hidden;
-    }
-  }
-  .dah-shortcut[data-overlay="true"] {
-    position: absolute;
-    inset-inline-end: 52px;
-    inset-block-start: 9px;
-  }
-  body:has([data-slot="shell.leading"]):not(:has([inert] [data-slot="shell.leading"])) .dah-shortcut {
-    display: inline-flex;
-  }
-  body:has(.dah-shortcut[data-overlay="false"]) .dah-shortcut[data-overlay="true"] {
-    display: none;
-  }
-
   @media (hover: hover) {
     .dah-heading:not([aria-disabled="true"]):hover,
     .dah-heading:not([aria-disabled="true"]):hover .dah-arrow {
       color: var(--dsw-alias-label-secondary);
     }
-    .dah-badge:hover,
-    .dah-shortcut:hover {
+    .dah-badge:hover {
       background: var(--dsw-alias-interactive-bg-hover);
     }
   }
@@ -326,6 +285,51 @@ export const FOOTER_STYLES = `
     .dah-arrow > svg {
       transition: none;
     }
+  }
+`
+
+/** Collapsed-sidebar right-header pill: shared between `header.utilities` and blank Hero fallback. */
+export const HEADER_PILL_STYLES = `
+  .dah-header-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    height: 28px;
+    padding: 0 8px;
+    border: 0.5px solid transparent;
+    border-radius: var(--dsw-radius-sm, 6px);
+    background: transparent;
+    color: var(--dsw-alias-label-secondary);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+    -webkit-app-region: no-drag;
+    transition: background-color 120ms ease, color 120ms ease;
+  }
+  .dah-header-pill[data-tone="warn"] { color: var(--dsw-alias-state-warn-primary); }
+  .dah-header-pill[data-tone="brand"] { color: var(--dsw-alias-brand-primary); }
+  .dah-header-pill[data-tone="business"] { color: var(--dsw-alias-state-business-primary); }
+  .dah-header-pill[data-tone="success"] { color: var(--dsw-alias-state-success-primary); }
+  .dah-header-pill[data-tone="error"] { color: var(--dsw-alias-state-error-primary); }
+  .dah-header-pill[data-open="true"] {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+  .dah-header-pill:focus-visible {
+    outline: var(--dsw-focus-ring-width, 2px) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+    outline-offset: 2px;
+  }
+  .dah-header-count { line-height: 1; }
+  @media (hover: hover) {
+    .dah-header-pill:hover {
+      background: var(--dsw-alias-interactive-bg-hover);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .dah-header-pill { transition: none; }
   }
 `
 

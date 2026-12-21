@@ -1,17 +1,18 @@
 import { Component, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { ReactElement } from 'react'
-import type { Context } from '@deepseek-ai/cordis'
-import type { PanelInfo } from '@deepseek-ai/dsh-client-ui-layout/client'
+import { createPortal } from 'react-dom'
 import { IconLayersOutlineMedium, IconTriangleRightFillRegular, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
-import { observeSidebarFooterSpace } from '@miorin/dsh-sidebar-anchors'
+import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
+import type { OverlayHandle } from '@miorin/dsh-global-overlay'
+import { observeSidebarFooterSpace, useBlankHeaderAnchor, useSidebarCollapsed } from '@miorin/dsh-sidebar-anchors'
 import { footerState, type ActivityHubController, type HubRow, type OverlayOwner } from './hub.js'
 import type { NS } from './locale.js'
 import type { PreferencesStore } from './preferences.js'
 import type { ActivityActivateContext, ActivityOverlayContext } from './protocol.js'
-import { STYLES } from './styles.js'
+import { HEADER_PILL_STYLES, STYLES } from './styles.js'
 
 type Common = PropsLocale<typeof NS> & { hub: ActivityHubController }
+export const HEADER_ORDER = -80
 
 /** One list surface's identity: the wide sidebar, its rail popover, or the dialog. */
 export interface ActivitySurfaceContext extends ActivityOverlayContext {
@@ -28,27 +29,53 @@ export class SourceBoundary extends Component<{ children: ReactElement }, { cras
   render() { return this.state.crashed ? null : this.props.children }
 }
 
-/** Narrow-screen header / overlay shortcut: appears only while an attention item waits. */
-export function ActivityShortcut({ ctx, hub, t, overlay, usePanelInfo }: Common & Pick<PropsRuntime<'shell.overlay'>, 'usePanelInfo'> & { ctx: Context, overlay: boolean }) {
-  const count = useSyncExternalStore(hub.projection.subscribe, () => hub.projection.getSnapshot().attentionKeys.length)
-  const inConversation = usePanelInfo((state: PanelInfo) => state.activePanelId === null)
-  if (!count || !inConversation) return null
+function ActivityHeaderButton({ hub, dialog, t }: Common & { dialog: OverlayHandle }) {
+  const projection = useSyncExternalStore(hub.projection.subscribe, hub.projection.getSnapshot)
+  const dialogOpen = useSyncExternalStore(hub.api.surface.subscribe, () => hub.api.surface.getSnapshot().dialogOpen)
+  if (!projection.total && !projection.statuses.length) return null
   const label = t('heading')
+  const count = projection.total > 0 ? projection.total : undefined
+  const tooltip = count === undefined ? label : `${label} · ${t(count === 1 ? 'countOne' : 'countOther', { n: count })}`
   return <>
-    <style>{STYLES}</style>
-    <button
-      type="button"
-      className="dah-shortcut"
-      data-overlay={overlay}
-      aria-label={`${label} ${count}`}
-      title={label}
-      onClick={() => ctx.layout.toggleSidebar()}
-    >
-      <IconLayersOutlineMedium size={16} />
-      <span>{label}</span>
-      {count}
-    </button>
+    <style>{HEADER_PILL_STYLES}</style>
+    <Tooltip label={tooltip} side="bottom" delayMs={500} disabled={dialogOpen} portal>
+      <button
+        type="button"
+        className="dah-header-pill"
+        data-dsh-activity-hub-pill=""
+        data-tone={projection.tone}
+        data-open={dialogOpen || undefined}
+        aria-label={tooltip}
+        aria-haspopup="dialog"
+        aria-expanded={dialogOpen}
+        onClick={() => { dialog.toggle() }}
+      >
+        <IconLayersOutlineMedium size={14} />
+        {count !== undefined && <span className="dah-header-count">{count}</span>}
+      </button>
+    </Tooltip>
   </>
+}
+
+/** Right-side collapsed-sidebar entry inside `conversation.session.header.utilities`. */
+export function ActivityHeaderPill({ hub, dialog, t }: Common & { dialog: OverlayHandle }) {
+  const probeRef = useRef<HTMLSpanElement>(null)
+  const collapsed = useSidebarCollapsed(probeRef)
+  return <>
+    <span ref={probeRef} hidden />
+    {collapsed && <ActivityHeaderButton hub={hub} dialog={dialog} t={t} />}
+  </>
+}
+
+/** Blank Hero fallback anchored before `[data-conversation-header-corner]` when `header.utilities` is absent. */
+export function ActivityBlankHeaderPill({ hub, dialog, t }: Common & { dialog: OverlayHandle }) {
+  const visible = useSyncExternalStore(hub.projection.subscribe, () => {
+    const snap = hub.projection.getSnapshot()
+    return snap.total > 0 || snap.statuses.length > 0
+  })
+  const target = useBlankHeaderAnchor(visible, { order: HEADER_ORDER, attr: 'data-dsh-activity-hub-blank' })
+  if (target === null) return null
+  return createPortal(<ActivityHeaderButton hub={hub} dialog={dialog} t={t} />, target)
 }
 
 export function RowItem({ row, hub, context }: {
