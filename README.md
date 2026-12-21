@@ -5,8 +5,6 @@
 Unifies cross-session approvals, background jobs, service launch proposals, and other registered activity sources
 into one flat sidebar section (**Activity hub**) above Settings.
 
-Requires DeepSeek Harness Web `0.3.0-rc.4` or compatible `0.3.0` builds.
-
 ## Installation
 
 In a source checkout, run `pnpm install` to build `index.js` and `client.js`, then open **Plugins → Add plugin**
