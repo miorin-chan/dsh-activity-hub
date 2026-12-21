@@ -38,9 +38,9 @@ importers:
       '@deepseek-ai/dsh-client-ui-slots':
         specifier: 0.3.0-rc.4
         version: 0.3.0-rc.4(@deepseek-ai/cordis@4.2.1)
-      '@miorin/dsh-dialog':
-        specifier: link:../../packages/dsh-dialog
-        version: link:../../packages/dsh-dialog
+      '@miorin/dsh-global-overlay':
+        specifier: link:../../packages/dsh-global-overlay
+        version: link:../../packages/dsh-global-overlay
       '@miorin/dsh-plugin-knobs-ui':
         specifier: 0.1.1
         version: 0.1.1(react@19.3.1)

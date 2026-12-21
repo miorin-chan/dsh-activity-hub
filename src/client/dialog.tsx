@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 import type { KeyboardEvent } from 'react'
 import { Modal } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
-import { DIALOG_MODAL, type DialogHandle } from '@miorin/dsh-dialog'
+import { OVERLAY_MODAL, type OverlayHandle } from '@miorin/dsh-global-overlay'
 import type { ActivityHubController } from './hub.js'
 import { NS } from './locale.js'
 import { DIALOG_STYLES, SHARED_STYLES } from './styles.js'
@@ -28,13 +28,13 @@ function moveFocus(event: KeyboardEvent<HTMLDivElement>): void {
 
 /**
  * The Activity hub as a dialog over the page: the same sorted rows, counts, and source
- * overlays as the sidebar list, mounted by DialogOutlet while this provider is active.
+ * overlays as the sidebar list, mounted by OverlayOutlet while this provider is active.
  * The list keeps keyboard focus until the user moves it to a row, so opening the dialog
  * and pressing Enter never answers a pending request.
  */
 export function ActivityDialog({ hub, dialog, t }: PropsLocale<typeof NS> & {
   hub: ActivityHubController
-  dialog: DialogHandle
+  dialog: OverlayHandle
 }) {
   const projection = useSyncExternalStore(hub.projection.subscribe, hub.projection.getSnapshot)
   const bodyRef = useRef<HTMLDivElement>(null)
@@ -75,7 +75,7 @@ export function ActivityDialog({ hub, dialog, t }: PropsLocale<typeof NS> & {
       onClose={dialog.close}
       title={title}
       closeLabel={t('close')}
-      shortcutModal={DIALOG_MODAL}
+      shortcutModal={OVERLAY_MODAL}
       className="dah dah-dialog"
       contentClassName="dah-dialog-content"
       footer={<span className="dah-dialog-count" role="status">

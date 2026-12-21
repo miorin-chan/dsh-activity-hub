@@ -5,7 +5,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
-import { DialogOutlet, getDialogManager } from '@miorin/dsh-dialog'
+import { OverlayOutlet, getOverlayManager } from '@miorin/dsh-global-overlay'
 import { ActivityDialog } from './dialog.js'
 import { createActivityHub } from './hub.js'
 import { LABELS, NS } from './locale.js'
@@ -38,15 +38,15 @@ export function apply(ctx: Context): void {
 
   registerSettings(ctx, prefs)
 
-  const dialog = getDialogManager().register(NS)
+  const dialog = getOverlayManager().register(NS)
   ctx.effect(() => () => { dialog.dispose() }, `${NS}: dialog`)
   ctx.effect(() => ctx.slots.inject(DIALOG_SLOT, () => ctx.slots.register({
     name: DIALOG_SLOT,
     id: `${NS}-dialog`,
     order: 90,
     locale: NS,
-  }, ({ t }) => createElement(DialogOutlet, {
-    dialog,
+  }, ({ t }) => createElement(OverlayOutlet, {
+    overlay: dialog,
     children: createElement(ActivityDialog, { hub, dialog, t }),
   }))), `${NS}: dialog`)
 

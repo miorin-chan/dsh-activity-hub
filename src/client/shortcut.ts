@@ -1,6 +1,6 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-client-shortcuts/client'
-import { DIALOG_MODAL, type DialogHandle } from '@miorin/dsh-dialog'
+import { OVERLAY_MODAL, type OverlayHandle } from '@miorin/dsh-global-overlay'
 import { NS } from './locale.js'
 
 type ShortcutCommand = Parameters<Context['shortcuts']['register']>[0]
@@ -8,10 +8,10 @@ type ShortcutCommand = Parameters<Context['shortcuts']['register']>[0]
 const BINDING = { code: 'KeyE', modifiers: ['primary', 'shift'] } as const
 
 /**
- * Toggle the dialog with Mod+Shift+E. Managed dialogs share the dsh-dialog scope, so the same
+ * Toggle the dialog with Mod+Shift+E. Managed dialogs share the dsh-global-overlay scope, so the same
  * keys close or switch to it. Linux Web keeps the browser's own Mod+Shift combinations and stays unbound.
  */
-export function installDialogShortcut(ctx: Context, dialog: DialogHandle): () => void {
+export function installDialogShortcut(ctx: Context, dialog: OverlayHandle): () => void {
   const t = ctx.locale.bind(NS)
   try {
     return ctx.shortcuts.register({
@@ -23,8 +23,8 @@ export function installDialogShortcut(ctx: Context, dialog: DialogHandle): () =>
         'web:macos': BINDING, 'web:windows': BINDING,
       },
       regions: ['page', 'editable'],
-      modals: ['sidebar', DIALOG_MODAL],
-      resolve: ({ modal, region }) => region !== 'terminal' && (modal === null || modal === 'sidebar' || modal === DIALOG_MODAL)
+      modals: ['sidebar', OVERLAY_MODAL],
+      resolve: ({ modal, region }) => region !== 'terminal' && (modal === null || modal === 'sidebar' || modal === OVERLAY_MODAL)
         ? { status: 'handled', run: dialog.toggle }
         : { status: 'pass' },
     })

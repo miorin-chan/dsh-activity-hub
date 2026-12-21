@@ -68,12 +68,12 @@
 
 ### 浮窗版本
 
-浮窗通过 `@miorin/dsh-dialog` 注册为弹窗提供方 `dsh-activity-hub`，
-再由 `shell.overlay`（`id: dsh-activity-hub-dialog`）中的 `DialogOutlet` 仅在激活时挂载原生 `Modal`。
+浮窗通过 `@miorin/dsh-global-overlay` 注册为浮层提供方 `dsh-activity-hub`，
+再由 `shell.overlay`（`id: dsh-activity-hub-dialog`）中的 `OverlayOutlet` 仅在激活时挂载原生 `Modal`。
 卡片尺寸与列表分栏沿用工作区切换器的会话、工作区弹窗。
 共享管理器保证同一时刻只显示一个受管弹窗；切换器的会话、工作区弹窗与中控台弹窗互相替换，不再叠放。
 快捷键命令 `activityHub.dialog` 默认 `Mod+Shift+E`（桌面三平台与 macOS / Windows Web），
-弹窗根元素与所有受管弹窗统一使用 `dsh-dialog` 快捷键作用域，同一组按键可关闭或切换到它。
+弹窗根元素与所有受管浮层统一使用 `dsh-global-overlay` 快捷键作用域，同一组按键可关闭或切换到它。
 注册失败时只告警，侧栏与浮窗入口照常工作。
 
 - **呈现面状态**：`ActivitySurfaceState` 新增 `dialogOpen`；浮窗打开期间 `listVisible` 为 `true`，

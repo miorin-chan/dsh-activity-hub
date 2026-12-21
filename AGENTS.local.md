@@ -109,8 +109,8 @@ and use `tools/dsh-command-test/` to exercise the native menu alongside other co
 
 ## Verification
 
-- For a fresh checkout, run `pnpm --dir ../../packages/dsh-dialog install --frozen-lockfile`
-  before `pnpm install` here so the linked dialog package has built artifacts.
+- For a fresh checkout, run `pnpm --dir ../../packages/dsh-global-overlay install --frozen-lockfile`
+  before `pnpm install` here so the linked overlay package has built artifacts.
 - Use `npm install` to install dependencies and build a source checkout.
   Run `npm test` to build and test, and `npm run check` to verify types and the local build artifacts.
   `npm pack --dry-run --json` checks the built package.

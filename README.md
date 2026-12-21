@@ -11,7 +11,7 @@ Requires DeepSeek Harness Web `0.3.0-rc.4` or compatible `0.3.0` builds.
 
 In a source checkout, run `pnpm install` to build `index.js` and `client.js`, then open **Plugins → Add plugin**
 and select this directory (or install through **List Modular Improvement Plan**).
-Prepare the shared dialog package with `pnpm --dir ../../packages/dsh-dialog install --frozen-lockfile`
+Prepare the shared overlay package with `pnpm --dir ../../packages/dsh-global-overlay install --frozen-lockfile`
 before installing here in a fresh checkout.
 
 ## Usage

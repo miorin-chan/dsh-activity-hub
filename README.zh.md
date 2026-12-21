@@ -10,7 +10,7 @@
 ## 安装
 
 在源码目录运行 `pnpm install` 完成构建，再从 **插件 → 添加插件** 选择本目录，或直接通过 **列表模块化改良计划** 启用。
-全新检出时先用 `pnpm --dir ../../packages/dsh-dialog install --frozen-lockfile` 准备共享弹窗包。
+全新检出时先用 `pnpm --dir ../../packages/dsh-global-overlay install --frozen-lockfile` 准备共享浮层包。
 
 ## 使用
 

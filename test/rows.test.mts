@@ -4,7 +4,7 @@ import { test, type TestContext } from 'node:test'
 import { JSDOM } from 'jsdom'
 import { act, createElement as h, Fragment, useState } from 'react'
 import type { ActivityActivateContext, ActivityItem, SidebarActivityHubV1 } from '../src/client/protocol.js'
-import { getDialogManager } from '@miorin/dsh-dialog'
+import { getOverlayManager } from '@miorin/dsh-global-overlay'
 
 const require = createRequire(import.meta.url)
 const { window } = new JSDOM('<body/>', { url: 'https://example.invalid/' })
@@ -255,7 +255,7 @@ test('another dialog replaces the activity dialog and the shortcut switches back
   const { service, render, toggle } = mount(t)
   const items = feed<ActivityItem[]>([item])
   service.registerSource({ id: 'pages', items })
-  const other = getDialogManager().register('test-other-dialog')
+  const other = getOverlayManager().register('test-other-dialog')
   t.after(() => { other.dispose() })
   await render()
   await toggle()

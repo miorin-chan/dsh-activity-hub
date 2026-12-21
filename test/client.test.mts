@@ -127,9 +127,9 @@ test('registers service, locale, settings, footer, dialog and shortcut and clean
     'web:macos': binding, 'web:windows': binding,
   })
   assert.deepEqual(command.regions, ['page', 'editable'])
-  assert.deepEqual(command.modals, ['sidebar', 'dsh-dialog'])
+  assert.deepEqual(command.modals, ['sidebar', 'dsh-global-overlay'])
   assert.equal(typeof command.resolve({ modal: null, region: 'page' }).run, 'function')
-  assert.equal(command.resolve({ modal: 'dsh-dialog', region: 'editable' }).status, 'handled')
+  assert.equal(command.resolve({ modal: 'dsh-global-overlay', region: 'editable' }).status, 'handled')
   assert.equal(command.resolve({ modal: 'sidebar', region: 'page' }).status, 'handled')
   assert.equal(command.resolve({ modal: 'other', region: 'page' }).status, 'pass')
   assert.equal(command.resolve({ modal: null, region: 'terminal' }).status, 'pass')
