@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "owner": "@miorin/dsh-activity-hub",
+  "items": [
+    {
+      "id": "surface",
+      "control": "switch",
+      "title": {
+        "de": "Aktivitätszentrale",
+        "en": "Activity hub",
+        "es": "Centro de actividad",
+        "fr": "Centre d’activité",
+        "ja": "アクティビティハブ",
+        "pt": "Central de atividades",
+        "ru": "Центр активности",
+        "zh": "侧栏中控台"
+      },
+      "options": [
+        {
+          "id": "on",
+          "label": {
+            "de": "Ein",
+            "en": "On",
+            "es": "Activado",
+            "fr": "Activé",
+            "ja": "オン",
+            "pt": "Ativado",
+            "ru": "Вкл.",
+            "zh": "开启"
+          },
+          "target": { "enabled": true }
+        },
+        {
+          "id": "off",
+          "label": {
+            "de": "Aus",
+            "en": "Off",
+            "es": "Desactivado",
+            "fr": "Désactivé",
+            "ja": "オフ",
+            "pt": "Desativado",
+            "ru": "Выкл.",
+            "zh": "关闭"
+          },
+          "target": { "enabled": false }
+        }
+      ]
+    }
+  ]
+}
