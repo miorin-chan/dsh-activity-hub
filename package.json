@@ -21,7 +21,6 @@
   "files": [
     "index.js",
     "client.js",
-    "LICENSE.dsh-global-overlay",
     "cordis.patch.yml",
     "atlas/settings.json",
     "locale/*.json",
