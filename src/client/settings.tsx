@@ -32,7 +32,7 @@ function HubSettings({ t, store }: PropsLocale<typeof NS> & { store: Preferences
     else setFailedKey(key)
   }
 
-  return <KnobsPanel scope={PACKAGE_NAME} heading={heading}>
+  return <KnobsPanel scope={PACKAGE_NAME} heading={heading} note={t('localOnly')}>
     {SETTINGS.map(({ key, label, Icon, marker }) => {
       const title = t(label)
       const descriptionId = `${id}-${key}`

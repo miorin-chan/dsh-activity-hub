@@ -1,8 +1,9 @@
 import type {} from '@deepseek-ai/dsh-client-ui-slots'
+import { withKnobsLabels } from '@miorin/dsh-plugin-knobs-ui'
 
 export const NS = 'dsh-activity-hub'
 
-export const LABELS = {
+export const LABELS = withKnobsLabels({
   en: {
     heading: 'Activity hub',
     empty: 'No activity',
@@ -123,7 +124,7 @@ export const LABELS = {
     autoExpandAttentionHint: 'Автоматически разворачивает список при поступлении нового запроса на одобрение.',
     saveFailed: 'Не удалось сохранить эту настройку в текущем браузере.',
   },
-} as const
+} as const)
 
 declare module '@deepseek-ai/dsh-client-ui-slots' {
   interface LocaleNamespaceMap {

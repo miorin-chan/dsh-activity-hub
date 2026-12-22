@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Stack the collapsed-sidebar badge with other plugins' buttons so its icon and count stay fully visible.
+- Noted on the detail page that these settings are saved only in the current browser or desktop app.
 
 ## 0.1.0 — 2026-12-21
 
