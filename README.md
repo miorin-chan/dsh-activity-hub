@@ -7,8 +7,8 @@ into one flat sidebar section (**Activity hub**) above Settings.
 
 ## Installation
 
-In a source checkout, run `pnpm install` to build `index.js` and `client.js`, then open **Plugins → Add plugin**
-and select this directory (or install through **List Modular Improvement Plan**).
+In a source checkout, run `pnpm install` to build `index.js` and `client.js`,
+then open **Plugins → Add plugin** and select this directory.
 Prepare the shared overlay package with `pnpm --dir ../../packages/dsh-global-overlay install --frozen-lockfile`
 before installing here in a fresh checkout.
 
@@ -26,7 +26,7 @@ before installing here in a fresh checkout.
 - The current page is highlighted.
   To open a supported row menu, right-click the row or focus it and press Shift+F10 or the Menu key.
   The same controls are available in the collapsed sidebar's popover.
-- Open the plugin detail page (or its row in List Atlas) to configure **Hide when empty**, **Expand by default**,
+- Open the plugin detail page to configure **Hide when empty**, **Expand by default**,
   and **Auto-expand on attention items**.
 - When the sidebar collapses, on-demand sources such as background jobs disconnect.
   The rail keeps a button to reconnect even with **Hide when empty** enabled.
