@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { test } from 'node:test'
 import type { ActivityActivateContext, ActivityItem, ActivitySourceStatus } from '../src/client/protocol.js'
@@ -139,6 +140,12 @@ test('registers service, locale, settings, footer, dialog and header pill and cl
   assert.equal(services.size, 0)
   assert.equal(slots.size, 0)
   assert.equal(commands.length, 0)
+})
+
+test('the footer row wraps in the collapsed rail too, so the badge stacks instead of overflowing 56px', async () => {
+  const source = await readFile(new URL('../client.js', import.meta.url), 'utf8')
+  assert.match(source, /> \.dah\[data-wide\]\)\s*\{\s*flex-wrap:\s*wrap;/)
+  assert.doesNotMatch(source, /\.dah\[data-wide="true"\]\)\s*\{\s*flex-wrap/)
 })
 
 test('a rejected shortcut registration keeps the sidebar hub and the dialog slot', () => {

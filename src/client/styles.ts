@@ -138,8 +138,9 @@ export const SHARED_STYLES = `
 
 /** Sidebar footer chrome: the disclosure header, collapsible pane, rail badge with popover, and narrow shortcut. */
 export const FOOTER_STYLES = `
-  /* The footer is a flex row; give the wide hub section its own full-width line. */
-  :has(> [data-slot="sidebar.footer.action"] > [data-slot-item] > .dah[data-wide="true"]) {
+  /* The footer is a flex row. Wrapping gives the wide section its own full-width line
+     and stacks the 36px badge with other plugins' buttons in the 56px collapsed rail. */
+  :has(> [data-slot="sidebar.footer.action"] > [data-slot-item] > .dah[data-wide]) {
     flex-wrap: wrap;
   }
   .dah[data-wide] {

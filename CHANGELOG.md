@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Stack the collapsed-sidebar badge with other plugins' buttons so its icon and count stay fully visible.
+
 ## 0.1.0 — 2026-12-21
 
 - Initial release of `@miorin/dsh-activity-hub` (侧栏中控台 / Activity hub)
