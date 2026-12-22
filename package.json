@@ -1,6 +1,6 @@
 {
   "name": "@miorin/dsh-activity-hub",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "license": "MIT",
   "description": "Unifies cross-session approvals, background jobs, and registered activity sources into one flat sidebar hub with auto-hide and adaptive height.",
   "type": "module",
@@ -76,7 +76,7 @@
     "@deepseek-ai/dsh-client-ui-sidebar": "0.3.0-rc.4",
     "@deepseek-ai/dsh-client-ui-slots": "0.3.0-rc.4",
     "@miorin/dsh-global-overlay": "0.1.0",
-    "@miorin/dsh-plugin-knobs-ui": "link:../../packages/dsh-plugin-knobs-ui",
+    "@miorin/dsh-plugin-knobs-ui": "0.1.3",
     "@miorin/dsh-sidebar-anchors": "0.1.1",
     "@types/node": "22.20.5",
     "@types/react": "19.3.3",
