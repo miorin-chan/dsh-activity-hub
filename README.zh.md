@@ -12,7 +12,7 @@
 
 ## 使用
 
-- 启用任一采集源插件（如 `@miorin/dsh-approval-inbox`、`@miorin/dsh-question-inbox`、
+- 安装任一采集源插件（如 `@miorin/dsh-approval-inbox`、`@miorin/dsh-question-inbox`、
   `@miorin/dsh-background-jobs-sidebar` 或 `@miorin/dsh-byo-service-hosts`）后，
   其条目会自动平铺显示在侧栏底部 **中控台** 中。
 - 左侧圆点表示紧迫度（警告强调色代表阻塞待决策或正在停止，业务强调色代表后台运行中），第一行右侧极短标签标明条目类型。
