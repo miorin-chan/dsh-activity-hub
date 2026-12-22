@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Activity hub",
-    "description": "Unifies cross-session approvals, background jobs, and registered activity sources into one flat sidebar hub with auto-hide and adaptive height.",
+    "description": "Gathers approvals, background jobs and other activity from all sessions in one list at the bottom of the sidebar.",
     "detail": "docs/DETAIL.md"
   }
 }

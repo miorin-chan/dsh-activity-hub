@@ -1,6 +1,3 @@
-**侧栏中控台**在侧栏底部设置项上方提供统一平铺列表，汇总待审批、后台任务、
-服务启动提案以及其他接入 `sidebarActivityHub` 服务的插件动态。
+![中控台列出待审批、待回答、待启动的服务和运行中的后台任务](assets/screenshots/main-light.png)
 
-左侧圆点表达紧迫度，行末类型标区分来源类型，点击条目时交由对应采集插件执行跳转或弹出原位审阅浮层。
-按 `Mod+Shift+E` 可在与会话、工作区弹窗同风格的浮窗中查看同一份列表。
-可在下方切换无内容自动隐藏、默认展开以及收到待处理请求时自动展开。
+[查看使用指南](https://github.com/miorin-chan/dsh-activity-hub/blob/main/README.zh.md)
