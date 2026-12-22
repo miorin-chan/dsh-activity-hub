@@ -4,3 +4,4 @@ allowBuilds:
 minimumReleaseAgeExclude:
   - '@miorin/dsh-global-overlay@0.1.0'
   - '@miorin/dsh-sidebar-anchors@0.1.1'
+  - '@miorin/dsh-plugin-knobs-ui@0.1.2'
