@@ -60,6 +60,7 @@ export const SHARED_STYLES = `
     flex: 0 0 6px;
     block-size: 6px;
     border-radius: 50%;
+    corner-shape: round;
     margin: 6px 5px 0;
     color: var(--dsw-alias-label-caption);
     background: currentColor;
