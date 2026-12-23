@@ -43,6 +43,7 @@ function ActivityHeaderButton({ hub, dialog, t }: Common & { dialog: OverlayHand
         type="button"
         className="dah-header-pill"
         data-dsh-activity-hub-pill=""
+        data-atlas-landmark="activity-hub"
         data-tone={projection.tone}
         data-open={dialogOpen || undefined}
         aria-label={tooltip}
@@ -277,6 +278,7 @@ export function ActivityFooter({ hub, prefs, t, wide, initialExpanded, onExpande
       ref={sectionRef}
       className="dah"
       data-wide={String(wide)}
+      data-atlas-landmark="activity-hub"
       aria-labelledby={headingId}
     >
       <style>{STYLES}</style>

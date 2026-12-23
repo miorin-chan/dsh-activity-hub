@@ -5,7 +5,21 @@
     {
       "id": "surface",
       "control": "switch",
-      "group": "@miorin/dsh-atlas-profile#notify",
+      "group": "@miorin/dsh-atlas-profile#activity",
+      "surface": ["sidebar-bottom"],
+      "landmark": {
+        "anchor": "activity-hub",
+        "text": {
+          "de": "Unten in der linken Seitenleiste. Freigaben, offene Fragen und Hintergrundaufgaben erscheinen hier.",
+          "en": "Bottom of the left sidebar. Pending approvals, questions and background jobs gather here.",
+          "es": "Al pie de la barra lateral izquierda. Aquí se reúnen aprobaciones, preguntas y tareas en segundo plano.",
+          "fr": "En bas du volet gauche. Approbations, questions et tâches en arrière-plan s’y rassemblent.",
+          "ja": "左サイドバーの下部。承認待ち、回答待ち、バックグラウンドタスクがここに集まります。",
+          "pt": "Na parte inferior da barra lateral esquerda. Aprovações, perguntas e tarefas em segundo plano aparecem aqui.",
+          "ru": "Внизу левой боковой панели. Здесь собираются одобрения, вопросы и фоновые задачи.",
+          "zh": "左侧栏底部。待审批、待答复和后台任务都汇总在这里。"
+        }
+      },
       "keywords": {"en":["auto expand","hide empty"],"zh":["自动展开","无内容时隐藏","默认展开"]},
       "title": {
         "de": "Aktivitätszentrale",
