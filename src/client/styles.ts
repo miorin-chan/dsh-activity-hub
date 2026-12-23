@@ -3,6 +3,7 @@ export const SHARED_STYLES = `
   .dah {
     --dah-gutter: var(--dsh-sidebar-row-padding, 12px);
     --dah-inset: var(--dsh-sidebar-paint-inset, 3px);
+    --dah-ease: cubic-bezier(0.32, 0.72, 0, 1);
     min-inline-size: 0;
     font-size: 14px;
   }
@@ -35,6 +36,41 @@ export const SHARED_STYLES = `
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  /* Unified smooth grid-track reveal/collapse for rows, status notices, and the wide section */
+  .dah-fold {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 1fr;
+    transition: grid-template-rows var(--dah-dur-in, 260ms) var(--dah-ease);
+  }
+  .dah-fold > .dah-fold-inner {
+    min-block-size: 0;
+    min-inline-size: 0;
+    overflow: clip;
+    opacity: 1;
+    transform: translateY(0);
+    transition: opacity 180ms ease-out 25ms, transform var(--dah-dur-in, 260ms) var(--dah-ease);
+  }
+  .dah-fold[data-motion="enter"] { grid-template-rows: 0fr; }
+  .dah-fold[data-motion="enter"] > .dah-fold-inner {
+    opacity: 0;
+    transform: translateY(var(--dah-shift-in, 6px));
+  }
+  .dah-fold[data-motion="exit"] {
+    grid-template-rows: 0fr;
+    pointer-events: none;
+    transition: grid-template-rows var(--dah-dur-out, 230ms) var(--dah-ease);
+  }
+  .dah-fold[data-motion="exit"] > .dah-fold-inner {
+    opacity: 0;
+    transform: translateY(var(--dah-shift-out, -4px));
+    transition: opacity 130ms ease-out, transform 200ms var(--dah-ease);
+  }
+  .dah-fold[data-motion-instant],
+  .dah-fold[data-motion-instant] > .dah-fold-inner {
+    transition: none !important;
   }
 
   /* Flat 44px two-line item rows */
@@ -114,13 +150,23 @@ export const SHARED_STYLES = `
   .dah-statuses {
     display: flex;
     flex-direction: column;
-    gap: 2px;
-    padding: 4px var(--dah-gutter) 6px;
     overflow-wrap: anywhere;
     color: var(--dsw-alias-label-secondary);
     font-size: 12px;
     line-height: 16px;
   }
+  .dah-status-item {
+    --dah-shift-in: 3px;
+    --dah-shift-out: -2px;
+    --dah-dur-in: 220ms;
+    --dah-dur-out: 200ms;
+  }
+  .dah-status-text {
+    display: block;
+    padding: 2px var(--dah-gutter);
+  }
+  .dah-status-item:first-child .dah-status-text { padding-block-start: 4px; }
+  .dah-status-item:last-child .dah-status-text { padding-block-end: 6px; }
 
   @media (hover: hover) {
     button.dah-row:not(:disabled):hover {
@@ -134,6 +180,15 @@ export const SHARED_STYLES = `
     @keyframes dah-confirm {
       from { background: color-mix(in srgb, var(--dah-result) 12%, transparent); }
     }
+    @keyframes dah-fade-in {
+      from { opacity: 0; }
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .dah-fold,
+    .dah-fold > .dah-fold-inner {
+      transition: none;
+    }
   }
 `
 
@@ -146,6 +201,12 @@ export const FOOTER_STYLES = `
   }
   .dah[data-wide] {
     flex: 0 0 100%;
+  }
+  .dah[data-wide="true"] {
+    --dah-shift-in: 8px;
+    --dah-shift-out: 6px;
+    --dah-dur-in: 270ms;
+    --dah-dur-out: 240ms;
   }
   .dah[data-wide="false"] {
     flex: none;
@@ -222,12 +283,15 @@ export const FOOTER_STYLES = `
   /* Collapsible pane */
   .dah-pane {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: 1fr;
-    transition: grid-template-rows 180ms ease-out, opacity 110ms ease-out;
+    opacity: 1;
+    transition: grid-template-rows 240ms var(--dah-ease), opacity 160ms ease-out;
   }
   .dah-pane[inert] {
     grid-template-rows: 0fr;
     opacity: 0;
+    transition: grid-template-rows 220ms var(--dah-ease), opacity 120ms ease-out;
   }
   .dah-clip {
     min-block-size: 0;
@@ -238,6 +302,11 @@ export const FOOTER_STYLES = `
     max-block-size: var(--dsh-activity-hub-list-limit, min(16rem, 32dvh));
     overflow: auto;
     overscroll-behavior: contain;
+    transform: translateY(0);
+    transition: transform 240ms var(--dah-ease);
+  }
+  .dah-pane[inert] .dah-content {
+    transform: translateY(4px);
   }
   .dah-list {
     padding-inline: var(--dah-inset);
@@ -280,8 +349,12 @@ export const FOOTER_STYLES = `
       background: var(--dsw-alias-interactive-bg-hover);
     }
   }
+  @media (prefers-reduced-motion: no-preference) {
+    .dah-empty { animation: dah-fade-in 160ms ease-out; }
+  }
   @media (prefers-reduced-motion: reduce) {
     .dah-pane,
+    .dah-content,
     .dah-heading,
     .dah-arrow,
     .dah-arrow > svg {
@@ -310,8 +383,22 @@ export const HEADER_PILL_STYLES = `
     font-variant-numeric: tabular-nums;
     cursor: pointer;
     -webkit-app-region: no-drag;
-    transition: background-color 120ms ease, color 120ms ease;
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    transition:
+      background-color 120ms ease,
+      color 120ms ease,
+      opacity 170ms ease-out,
+      transform 200ms cubic-bezier(0.32, 0.72, 0, 1);
   }
+  .dah-header-pill[data-motion="enter"] { opacity: 0; transform: translateY(3px) scale(0.92); }
+  .dah-header-pill[data-motion="exit"] {
+    opacity: 0;
+    transform: scale(0.92);
+    pointer-events: none;
+    transition: opacity 130ms ease-out, transform 140ms cubic-bezier(0.32, 0.72, 0, 1);
+  }
+  .dah-header-pill[data-motion-instant] { transition: none !important; }
   .dah-header-pill[data-tone="warn"] { color: var(--dsw-alias-state-warn-primary); }
   .dah-header-pill[data-tone="brand"] { color: var(--dsw-alias-brand-primary); }
   .dah-header-pill[data-tone="business"] { color: var(--dsw-alias-state-business-primary); }
@@ -363,9 +450,8 @@ export const DIALOG_STYLES = `
     overflow: auto;
     overscroll-behavior: contain;
   }
-  .dah-dialog .dah-list {
-    padding-inline: 0;
-  }
+  .dah-dialog .dah-list { padding-inline: 0; }
+  .dah-dialog .dah-item { --dah-shift-in: -6px; }
   .dah-dialog-empty {
     margin: 0;
     padding: 12px 8px;
@@ -383,6 +469,9 @@ export const DIALOG_STYLES = `
     line-height: 18px;
     font-variant-numeric: tabular-nums;
     color: var(--dsw-alias-label-tertiary);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .dah-dialog-empty { animation: dah-fade-in 180ms ease-out; }
   }
   @media (max-width: 640px) {
     .dah.dah-dialog {

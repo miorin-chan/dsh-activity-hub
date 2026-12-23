@@ -24,7 +24,7 @@ export type HubRow = ActivityRow
 /** The surface that hosts a source's overlay: the sidebar footer (with its rail popover) or the dialog. */
 export type OverlayOwner = 'footer' | 'dialog'
 
-interface HubStatusNotice {
+export interface HubStatusNotice {
   readonly sourceId: string
   readonly message: string
 }

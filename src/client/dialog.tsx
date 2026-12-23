@@ -6,7 +6,7 @@ import { OVERLAY_MODAL, type OverlayHandle } from '@miorin/dsh-global-overlay'
 import type { ActivityHubController } from './hub.js'
 import { NS } from './locale.js'
 import { DIALOG_STYLES, SHARED_STYLES } from './styles.js'
-import { RowItem, SourceBoundary, type ActivitySurfaceContext } from './view.js'
+import { AnimatedRowList, AnimatedStatusList, SourceBoundary, type ActivitySurfaceContext } from './view.js'
 
 /** Arrow keys and Home/End walk the interactive rows; Enter and Space keep each button's own behavior. */
 function moveFocus(event: KeyboardEvent<HTMLDivElement>): void {
@@ -92,14 +92,14 @@ export function ActivityDialog({ hub, dialog, t }: PropsLocale<typeof NS> & {
         data-modal-autofocus
         onKeyDown={moveFocus}
       >
-        {projection.rows.length > 0
-          ? <ul className="dah-list">
-              {projection.rows.map(row => <RowItem key={row.key} row={row} hub={hub} context={context} />)}
-            </ul>
-          : <p className="dah-dialog-empty" role="status">{t('empty')}</p>}
-        {projection.statuses.length > 0 && <div className="dah-statuses" role="status">
-          {projection.statuses.map(notice => <span key={notice.sourceId}>{notice.message}</span>)}
-        </div>}
+        <AnimatedRowList
+          rows={projection.rows}
+          hub={hub}
+          context={context}
+          resetKey="dialog"
+        />
+        {projection.rows.length === 0 && <p className="dah-dialog-empty" role="status">{t('empty')}</p>}
+        <AnimatedStatusList statuses={projection.statuses} resetKey="dialog" />
       </div>
     </Modal>
     {overlays}

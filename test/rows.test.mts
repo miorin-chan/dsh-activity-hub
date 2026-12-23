@@ -4,6 +4,7 @@ import { test, type TestContext } from 'node:test'
 import { JSDOM } from 'jsdom'
 import { act, createElement as h, Fragment, useState } from 'react'
 import type { ActivityActivateContext, ActivityItem, SidebarActivityHubV1 } from '../src/client/protocol.js'
+import { reconcileEntries, survivingOrderChanged } from '../src/client/motion-state.ts'
 import { getOverlayManager } from '@miorin/dsh-global-overlay'
 
 const require = createRequire(import.meta.url)
@@ -386,4 +387,84 @@ test('right-header pill shows only while collapsed with content, opens the cente
 
   await renderTree(frame(true, 'global'))
   assert.equal(find('[data-dsh-activity-hub-pill]'), null)
+})
+
+test('motion reconciliation anchors exiting items, resurrects returning keys, and detects reorders', () => {
+  const key = (id: string) => id
+  const initial = reconcileEntries([], ['a', 'b', 'c'], key, true)
+  const exited = reconcileEntries(initial, ['a', 'c'], key, true)
+  assert.deepEqual(exited.map(e => `${e.key}:${e.phase}`), ['a:live', 'b:exit', 'c:live'])
+  const resurrected = reconcileEntries(exited, ['a', 'b', 'c'], key, true)
+  assert.deepEqual(resurrected.map(e => `${e.key}:${e.phase}`), ['a:live', 'b:live', 'c:live'])
+  assert.deepEqual(reconcileEntries(exited, ['a'], key, false).map(e => `${e.key}:${e.phase}`), ['a:live'])
+  assert.equal(survivingOrderChanged(['a', 'b'], ['x', 'a', 'b']), false)
+  assert.equal(survivingOrderChanged(['a', 'b'], ['b', 'a']), true)
+})
+
+test('departing rows and hidden sections stay inert during exit and settle immediately under reduced motion', async t => {
+  const originalMatchMedia = window.matchMedia
+  const originalAnimate = window.Element.prototype.animate
+  const originalHidden = Object.getOwnPropertyDescriptor(document, 'hidden')
+  let reduced = false
+  const listeners = new Set<() => void>()
+  Object.defineProperty(document, 'hidden', { configurable: true, get: () => false })
+  window.matchMedia = (() => ({
+    get matches() { return reduced },
+    addEventListener: (_: string, fn: () => void) => { listeners.add(fn) },
+    removeEventListener: (_: string, fn: () => void) => { listeners.delete(fn) },
+  })) as unknown as typeof window.matchMedia
+  window.Element.prototype.animate = (() => ({ cancel() {}, onfinish: null })) as unknown as typeof window.Element.prototype.animate
+  t.after(() => {
+    window.matchMedia = originalMatchMedia
+    window.Element.prototype.animate = originalAnimate
+    if (originalHidden) Object.defineProperty(document, 'hidden', originalHidden)
+    else delete (document as unknown as Record<string, unknown>).hidden
+  })
+
+  const { service, render } = mount(t)
+  const a: ActivityItem = { ...item, id: 'a', timestamp: 2 }
+  const b: ActivityItem = { ...item, id: 'b', current: false, timestamp: 1 }
+  const items = feed<ActivityItem[]>([a, b])
+  const activated: string[] = []
+  service.registerSource({ id: 'jobs', items, onActivate: id => activated.push(id) })
+  await render(true)
+
+  const finishGrid = (el: Element) => {
+    const ev = new window.Event('transitionend', { bubbles: true })
+    Object.defineProperty(ev, 'propertyName', { value: 'grid-template-rows' })
+    return act(async () => { el.dispatchEvent(ev) })
+  }
+
+  // Departing row stays inert (non-button, stripped of live data-hub-source) until transitionend.
+  await items.update([a])
+  const exitingRow = find('.dah-list > li[data-motion="exit"]')
+  assert.ok(exitingRow)
+  assert.equal(exitingRow.hasAttribute('data-hub-source'), false)
+  assert.equal(exitingRow.querySelector('button'), null)
+  assert.equal(activated.length, 0)
+  await finishGrid(exitingRow)
+  assert.equal(find('.dah-list > li[data-motion="exit"]'), null)
+
+  // Returning the same key mid-exit resurrects without duplicates.
+  await items.update([a, b])
+  await items.update([a])
+  assert.equal(document.querySelectorAll('.dah-list > li').length, 2)
+  await items.update([a, b])
+  assert.equal(document.querySelectorAll('.dah-list > li').length, 2)
+  assert.equal(find('.dah-list > li[data-motion="exit"]'), null)
+
+  // Clearing the last item with hideWhenEmpty keeps the section exiting inert until transitionend.
+  await items.update([])
+  const exitingSection = find('section.dah[data-motion="exit"]')
+  assert.ok(exitingSection)
+  assert.equal(exitingSection.getAttribute('aria-hidden'), 'true')
+  await finishGrid(exitingSection)
+  assert.equal(find('section.dah'), null)
+
+  // Reduced motion settles exits immediately with zero ghosts.
+  await items.update([a])
+  reduced = true
+  for (const fn of listeners) await act(async () => fn())
+  await items.update([])
+  assert.equal(find('section.dah'), null)
 })
