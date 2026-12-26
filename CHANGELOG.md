@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.2 — 2026-12-26
+
+- Support the DSH 0.4.0 release line.
+- Smooth task enter, exit, and reorder motion and keep activity dots circular.
+- Declare Atlas surface and landmark anchor metadata.
+
 ## 0.1.1 — 2026-12-22
 
 - Stack the collapsed-sidebar badge with other plugins' buttons so its icon and count stay fully visible.

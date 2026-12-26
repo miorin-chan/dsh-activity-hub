@@ -1,6 +1,6 @@
 {
   "name": "@miorin/dsh-activity-hub",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "license": "MIT",
   "description": "Unifies cross-session approvals, background jobs, and registered activity sources into one flat sidebar hub with auto-hide and adaptive height.",
   "type": "module",
