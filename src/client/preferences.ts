@@ -1,3 +1,8 @@
+import {
+  booleanPreferenceCodec,
+  createKeyedPreferencesStore,
+  resolveLocalStorage,
+} from '@miorin/dsh-client-preferences/storage'
 import type { ReadableSource } from './protocol.js'
 
 export const PREF_KEYS = {
@@ -8,7 +13,6 @@ export const PREF_KEYS = {
 
 export type PreferenceKey = keyof typeof PREF_KEYS
 export type HubPreferences = Readonly<Record<PreferenceKey, boolean>>
-const STORAGE_KEYS = new Set<string>(Object.values(PREF_KEYS))
 
 const DEFAULTS: HubPreferences = {
   hideWhenEmpty: false,
@@ -16,20 +20,25 @@ const DEFAULTS: HubPreferences = {
   autoExpandAttention: true,
 }
 
-function readBoolean(key: PreferenceKey): boolean {
-  try {
-    const raw = window.localStorage.getItem(PREF_KEYS[key])
-    if (raw === 'true') return true
-    if (raw === 'false') return false
-  } catch { /* Storage may be disabled. */ }
-  return DEFAULTS[key]
-}
+const CODECS = {
+  hideWhenEmpty: booleanPreferenceCodec(DEFAULTS.hideWhenEmpty),
+  defaultExpanded: booleanPreferenceCodec(DEFAULTS.defaultExpanded),
+  autoExpandAttention: booleanPreferenceCodec(DEFAULTS.autoExpandAttention),
+} as const
 
 export function readPreferences(): HubPreferences {
+  const storage = resolveLocalStorage()
+  const read = (key: PreferenceKey): boolean => {
+    try {
+      return CODECS[key].parse(storage?.getItem(PREF_KEYS[key]) ?? null)
+    } catch {
+      return DEFAULTS[key]
+    }
+  }
   return {
-    hideWhenEmpty: readBoolean('hideWhenEmpty'),
-    defaultExpanded: readBoolean('defaultExpanded'),
-    autoExpandAttention: readBoolean('autoExpandAttention'),
+    hideWhenEmpty: read('hideWhenEmpty'),
+    defaultExpanded: read('defaultExpanded'),
+    autoExpandAttention: read('autoExpandAttention'),
   }
 }
 
@@ -39,50 +48,9 @@ export interface PreferencesStore extends ReadableSource<HubPreferences> {
 }
 
 export function createPreferencesStore(): PreferencesStore {
-  let snapshot = readPreferences()
-  const listeners = new Set<() => void>()
-
-  const notify = (): void => {
-    for (const listener of listeners) listener()
-  }
-
-  const onStorage = (event: StorageEvent): void => {
-    if (event.key !== null && !STORAGE_KEYS.has(event.key)) return
-    const next = readPreferences()
-    if (
-      next.hideWhenEmpty === snapshot.hideWhenEmpty
-      && next.defaultExpanded === snapshot.defaultExpanded
-      && next.autoExpandAttention === snapshot.autoExpandAttention
-    ) {
-      return
-    }
-    snapshot = next
-    notify()
-  }
-
-  globalThis.window?.addEventListener?.('storage', onStorage)
-
-  return {
-    getSnapshot: () => snapshot,
-    subscribe(listener) {
-      listeners.add(listener)
-      return () => { listeners.delete(listener) }
-    },
-    set(key, value) {
-      try {
-        window.localStorage.setItem(PREF_KEYS[key], String(value))
-      } catch {
-        return false
-      }
-      if (snapshot[key] !== value) {
-        snapshot = { ...snapshot, [key]: value }
-        notify()
-      }
-      return true
-    },
-    dispose() {
-      globalThis.window?.removeEventListener?.('storage', onStorage)
-      listeners.clear()
-    },
-  }
+  return createKeyedPreferencesStore<Record<PreferenceKey, boolean>>({
+    keys: PREF_KEYS,
+    codecs: CODECS,
+    onWriteFailure: 'keep',
+  })
 }
