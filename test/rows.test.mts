@@ -1,71 +1,55 @@
 import assert from 'node:assert/strict'
-import { createRequire } from 'node:module'
-import { test, type TestContext } from 'node:test'
-import { JSDOM } from 'jsdom'
+import { after, test, type TestContext } from 'node:test'
+import {
+  createObservableSource,
+  createTestContext,
+  installDomEnvironment,
+  loadClientBundle,
+} from '@miorin/dsh-plugin-test-kit'
 import { act, createElement as h, Fragment, useState } from 'react'
+import { createRoot } from 'react-dom/client'
 import type { ActivityActivateContext, ActivityItem, SidebarActivityHubV1 } from '../src/client/protocol.js'
 import { reconcileEntries, survivingOrderChanged } from '../src/client/motion-state.ts'
 import { getOverlayManager } from '@miorin/dsh-global-overlay'
 
-const require = createRequire(import.meta.url)
-const { window } = new JSDOM('<body/>', { url: 'https://example.invalid/' })
-const { document } = window
-Object.assign(globalThis, { window, document, IS_REACT_ACT_ENVIRONMENT: true })
-const { createRoot } = await import('react-dom/client')
-let client: typeof import('../src/client/index.js')
-window.__ModuleLoader__ = { load({ factory }) {
-  client = factory((id: string) => id === '@deepseek-ai/dsh-client-ui-primitives'
-    ? {
-      IconLayersOutlineMedium: () => null,
-      IconTriangleRightFillRegular: () => null,
-      Tooltip: ({ children }) => children,
-      // The host Modal reduced to its contract: a card with a close control, the body, and the footer.
-      Modal: ({ open, onClose, title, closeLabel, className, contentClassName, children, footer }) => open
-        ? h('div', { className, role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
-            h('button', { type: 'button', 'aria-label': closeLabel, onClick: onClose }),
-            h('div', { className: contentClassName }, children),
-            footer)
-        : null,
-    }
-    : require(id))
-} }
-await import('../client.js')
+const dom = installDomEnvironment({
+  html: '<body/>',
+  url: 'https://example.invalid/',
+  fromUrl: import.meta.url,
+})
+const { window, document } = dom
+after(() => dom.restore())
+
+const bundle = loadClientBundle<typeof import('../src/client/index.js')>(
+  new URL('../client.js', import.meta.url),
+  { expectedId: '@miorin/dsh-activity-hub' },
+)
+const client = bundle.plugin
 
 function mount(t: TestContext) {
   const errors: Error[] = []
   const root = createRoot(document.body, { onCaughtError: error => errors.push(error) })
-  const stops: (() => void)[] = []
-  let service!: SidebarActivityHubV1
-  let Footer
-  let Dialog
-  let HeaderPill
+  const ctx = createTestContext()
+  const originalProvide = ctx.provide
+  ctx.provide = (name: string, value?: unknown) => {
+    originalProvide(name, value)
+    return () => { ctx.removeService(name) }
+  }
   let command: { resolve(context: { modal: string | null, region: string }): { status: string, run?: () => void } } | undefined
-  window.localStorage.setItem(client.PREF_KEYS.hideWhenEmpty, 'true')
-  client.apply({
-    effect: install => stops.push(install()),
-    inject(_deps, install) {
-      install({
-        effect: install => stops.push(install()),
-        locale: { bind: () => (key: string) => key },
-        shortcuts: { register(registered) { command = registered; return () => { command = undefined } } },
-      })
-    },
-    provide(_, value) { service = value; return () => {} },
-    locale: { register: () => () => {} },
-    slots: {
-      inject: (_, start) => start(),
-      register({ name, id }, component) {
-        if (name === 'sidebar.footer.action') Footer = component
-        if (id === 'dsh-activity-hub-dialog') Dialog = component
-        if (name === 'conversation.session.header.utilities') HeaderPill = component
-        return () => {}
-      },
-    },
-  } as Parameters<typeof client.apply>[0])
+  ctx.setService('shortcuts', {
+    register(registered: typeof command) { command = registered; return () => { command = undefined } },
+  })
+  dom.localStorage.setItem(client.PREF_KEYS.hideWhenEmpty, 'true')
+  client.apply(ctx as Parameters<typeof client.apply>[0])
+  const service = ctx.get(client.ACTIVITY_HUB_SERVICE) as SidebarActivityHubV1
+  const Footer = ctx.slots.require('sidebar.footer.action').component
+  const Dialog = ctx.slots.entries('shell.overlay').find(entry => entry.options.id === 'dsh-activity-hub-dialog')!.component
+  const HeaderPill = ctx.slots.require('conversation.session.header.utilities').component
   t.after(async () => {
     await act(async () => root.unmount())
-    for (const stop of stops.reverse()) stop()
-    window.localStorage.clear()
+    await ctx.dispose()
+    ctx.assertClean()
+    dom.localStorage.clear()
   })
   const translate = (key: string) => key
   return {
@@ -80,14 +64,12 @@ function mount(t: TestContext) {
 }
 
 function feed<T>(initial: T) {
-  let value = initial
-  const listeners = new Set<() => void>()
+  const source = createObservableSource(initial)
   return {
-    getSnapshot: () => value,
-    subscribe(fn: () => void) { listeners.add(fn); return () => { listeners.delete(fn) } },
+    getSnapshot: source.getSnapshot,
+    subscribe: source.subscribe,
     update: (next: T) => act(async () => {
-      value = next
-      for (const fn of listeners) fn()
+      source.publish(next)
     }),
   }
 }
@@ -141,7 +123,7 @@ for (const wide of [true, false]) {
     await items.update([{ ...item, current: false }])
     assert.equal(row.hasAttribute('aria-current'), false)
     await items.update([{ ...item, interactive: false }])
-    assert.equal(find('[data-hub-source="pages"] button'), null)
+    assert.ok(!find('[data-hub-source="pages"] button'))
     assert.equal(find('[data-hub-source="pages"] .dah-row').dispatchEvent(mouse()), true)
     assert.equal(menus.length, 4)
   })
@@ -168,7 +150,7 @@ for (const wide of [true, false]) {
     assert.equal(find('.dah-empty').textContent, 'empty')
     const selector = 'button[aria-label="Close review"]'
     assert.equal(document.querySelectorAll(selector).length, 1)
-    assert.equal(find(selector).closest('.dah'), null)
+    assert.ok(!find(selector).closest('.dah'))
     assert.equal(find('.dah-header .dah-count').textContent, '0')
     assert.equal(document.querySelectorAll('.dah-header button').length, wide ? 1 : 0)
     find(selector).click()
@@ -176,16 +158,16 @@ for (const wide of [true, false]) {
     assert.equal(closed, wide ? 0 : 1)
     assert.equal(document.activeElement, find(wide ? '.dah-heading' : '.dah-badge'))
     await items.update([item])
-    assert.equal(find('.dah-empty'), null)
+    assert.ok(!find('.dah-empty'))
     assert.ok(find(selector))
     await act(async () => unregister())
-    assert.equal(find(selector), null)
+    assert.ok(!find(selector))
     await act(async () => {
       service.registerSource({ id: 'broken', items, renderOverlay: () => h('div', { role: 'dialog' }, 'Recovered') })
     })
     assert.equal(find('[role="dialog"]').textContent, 'Recovered')
     await items.update([])
-    assert.equal(find('.dah'), null)
+    assert.ok(!find('.dah'))
     assert.equal(find('[role="dialog"]').textContent, 'Recovered')
   })
 }
@@ -216,7 +198,7 @@ test('the dialog mirrors the list, wakes lazy sources, and closes when a source 
     renderOverlay: ({ closePopover }) => h('button', { type: 'button', 'aria-label': 'Leave', onClick: closePopover }, 'Leave'),
   })
   await render()
-  assert.equal(find('.dah-dialog'), null)
+  assert.ok(!find('.dah-dialog'))
   assert.equal(service.surface.getSnapshot().listVisible, false)
 
   await toggle()
@@ -231,28 +213,28 @@ test('the dialog mirrors the list, wakes lazy sources, and closes when a source 
   // The source's overlay renders once, beside the card rather than inside it.
   const overlay = find('button[aria-label="Leave"]')
   assert.equal(document.querySelectorAll('button[aria-label="Leave"]').length, 1)
-  assert.equal(overlay.closest('.dah-dialog'), null)
+  assert.ok(!overlay.closest('.dah-dialog'))
 
   // A context menu opens in place and keeps the dialog.
   const mouse = new window.MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 })
   await act(async () => { assert.equal(row.dispatchEvent(mouse), false) })
   assert.equal(menus.length, 1)
-  assert.notEqual(find('.dah-dialog'), null)
+  assert.ok(find('.dah-dialog'))
 
   // Leaving through the overlay closes the dialog and puts the lazy source back to sleep.
   await act(async () => { overlay.click() })
-  assert.equal(find('.dah-dialog'), null)
+  assert.ok(!find('.dah-dialog'))
   assert.equal(service.surface.getSnapshot().dialogOpen, false)
   assert.equal(service.surface.getSnapshot().listVisible, false)
 
   // The shortcut and the close control toggle and dismiss the same dialog.
   await toggle()
-  assert.notEqual(find('.dah-dialog'), null)
+  assert.ok(find('.dah-dialog'))
   await act(async () => find('.dah-dialog button[aria-label="close"]').click())
-  assert.equal(find('.dah-dialog'), null)
+  assert.ok(!find('.dah-dialog'))
   await toggle()
   await toggle()
-  assert.equal(find('.dah-dialog'), null)
+  assert.ok(!find('.dah-dialog'))
 })
 
 test('another dialog replaces the activity dialog and the shortcut switches back', async t => {
@@ -263,12 +245,12 @@ test('another dialog replaces the activity dialog and the shortcut switches back
   t.after(() => { other.dispose() })
   await render()
   await toggle()
-  assert.notEqual(find('.dah-dialog'), null)
+  assert.ok(find('.dah-dialog'))
   await act(async () => { other.open() })
-  assert.equal(find('.dah-dialog'), null)
+  assert.ok(!find('.dah-dialog'))
   assert.equal(service.surface.getSnapshot().dialogOpen, false)
   await toggle()
-  assert.notEqual(find('.dah-dialog'), null)
+  assert.ok(find('.dah-dialog'))
   assert.equal(service.surface.getSnapshot().dialogOpen, true)
   assert.equal(other.isOpen(), false)
 })
@@ -282,12 +264,12 @@ test('only the surface that opened an overlay hosts it, and a closed dialog hand
   await toggle()
   await act(async () => { find('.dah-dialog [data-hub-source="pages"] button.dah-row').click() })
   assert.equal(document.querySelectorAll('[data-overlay="pages"]').length, 1)
-  assert.equal(find('[data-overlay="pages"]').closest('.dah-dialog'), null)
+  assert.ok(!find('[data-overlay="pages"]').closest('.dah-dialog'))
   // Closing the dialog returns the overlay to the sidebar footer.
   await act(async () => find('.dah-dialog button[aria-label="close"]').click())
-  assert.equal(find('.dah-dialog'), null)
+  assert.ok(!find('.dah-dialog'))
   assert.equal(document.querySelectorAll('[data-overlay="pages"]').length, 1)
-  assert.equal(find('[data-overlay="pages"]').closest('.dah'), null)
+  assert.ok(!find('[data-overlay="pages"]').closest('.dah'))
 })
 
 test('a new attention item stays out of the collapsed sidebar while the dialog is open', async t => {
@@ -354,9 +336,9 @@ test('right-header pill shows only while collapsed with content, opens the cente
 
   // Expanded sidebar or empty hub keeps header clean.
   await renderTree(frame(false, 'active'))
-  assert.equal(find('[data-dsh-activity-hub-pill]'), null)
+  assert.ok(!find('[data-dsh-activity-hub-pill]'))
   await renderTree(frame(true, 'active'))
-  assert.equal(find('[data-dsh-activity-hub-pill]'), null)
+  assert.ok(!find('[data-dsh-activity-hub-pill]'))
 
   // Non-empty hub while collapsed shows pill with count + tone and toggles ActivityDialog.
   await items.update([{ ...item, urgency: 'attention' }])
@@ -366,27 +348,33 @@ test('right-header pill shows only while collapsed with content, opens the cente
   assert.equal(pill.getAttribute('data-tone'), 'warn')
   assert.equal(pill.getAttribute('aria-expanded'), 'false')
   await act(async () => { pill.click() })
-  assert.notEqual(find('.dah-dialog'), null)
+  assert.ok(find('.dah-dialog'))
   assert.equal(pill.getAttribute('aria-expanded'), 'true')
   await act(async () => { pill.click() })
-  assert.equal(find('.dah-dialog'), null)
+  assert.ok(!find('.dah-dialog'))
 
   // Embedded rightbar conversation never renders a duplicate pill.
   await renderTree(frame(true, 'rightbar'))
-  assert.equal(find('[data-dsh-activity-hub-pill]'), null)
+  assert.ok(!find('[data-dsh-activity-hub-pill]'))
 
   // Blank Hero conversation portals the pill before corner controls; global panels omit it.
   await renderTree(frame(true, 'blank'))
+  await act(async () => {
+    await new Promise(resolve => window.requestAnimationFrame(() => resolve(undefined)))
+  })
   const corner = find('[data-conversation-header-corner]')!
   const blankAnchor = corner.querySelector('[data-dsh-activity-hub-blank]')
   assert.ok(blankAnchor)
   assert.equal(blankAnchor.nextElementSibling?.id, 'corner-end')
   await act(async () => { (blankAnchor.querySelector('[data-dsh-activity-hub-pill]') as HTMLButtonElement).click() })
-  assert.notEqual(find('.dah-dialog'), null)
+  assert.ok(find('.dah-dialog'))
   await act(async () => { find('.dah-dialog button[aria-label="close"]').click() })
 
   await renderTree(frame(true, 'global'))
-  assert.equal(find('[data-dsh-activity-hub-pill]'), null)
+  await act(async () => {
+    await new Promise(resolve => window.requestAnimationFrame(() => resolve(undefined)))
+  })
+  assert.ok(!find('[data-dsh-activity-hub-pill]'))
 })
 
 test('motion reconciliation anchors exiting items, resurrects returning keys, and detects reorders', () => {
@@ -440,10 +428,10 @@ test('departing rows and hidden sections stay inert during exit and settle immed
   const exitingRow = find('.dah-list > li[data-motion="exit"]')
   assert.ok(exitingRow)
   assert.equal(exitingRow.hasAttribute('data-hub-source'), false)
-  assert.equal(exitingRow.querySelector('button'), null)
+  assert.ok(!exitingRow.querySelector('button'))
   assert.equal(activated.length, 0)
   await finishGrid(exitingRow)
-  assert.equal(find('.dah-list > li[data-motion="exit"]'), null)
+  assert.ok(!find('.dah-list > li[data-motion="exit"]'))
 
   // Returning the same key mid-exit resurrects without duplicates.
   await items.update([a, b])
@@ -451,7 +439,7 @@ test('departing rows and hidden sections stay inert during exit and settle immed
   assert.equal(document.querySelectorAll('.dah-list > li').length, 2)
   await items.update([a, b])
   assert.equal(document.querySelectorAll('.dah-list > li').length, 2)
-  assert.equal(find('.dah-list > li[data-motion="exit"]'), null)
+  assert.ok(!find('.dah-list > li[data-motion="exit"]'))
 
   // Clearing the last item with hideWhenEmpty keeps the section exiting inert until transitionend.
   await items.update([])
@@ -459,12 +447,12 @@ test('departing rows and hidden sections stay inert during exit and settle immed
   assert.ok(exitingSection)
   assert.equal(exitingSection.getAttribute('aria-hidden'), 'true')
   await finishGrid(exitingSection)
-  assert.equal(find('section.dah'), null)
+  assert.ok(!find('section.dah'))
 
   // Reduced motion settles exits immediately with zero ghosts.
   await items.update([a])
   reduced = true
   for (const fn of listeners) await act(async () => fn())
   await items.update([])
-  assert.equal(find('section.dah'), null)
+  assert.ok(!find('section.dah'))
 })
