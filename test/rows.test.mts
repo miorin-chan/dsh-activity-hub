@@ -30,11 +30,6 @@ function mount(t: TestContext) {
   const errors: Error[] = []
   const root = createRoot(document.body, { onCaughtError: error => errors.push(error) })
   const ctx = createTestContext()
-  const originalProvide = ctx.provide
-  ctx.provide = (name: string, value?: unknown) => {
-    originalProvide(name, value)
-    return () => { ctx.removeService(name) }
-  }
   let command: { resolve(context: { modal: string | null, region: string }): { status: string, run?: () => void } } | undefined
   ctx.setService('shortcuts', {
     register(registered: typeof command) { command = registered; return () => { command = undefined } },

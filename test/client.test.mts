@@ -16,19 +16,9 @@ const bundle = loadClientBundle<Client>(new URL('../client.js', import.meta.url)
 })
 const plugin = bundle.plugin
 
-function createHubContext() {
-  const ctx = createTestContext()
-  const originalProvide = ctx.provide
-  ctx.provide = (name: string, value?: unknown) => {
-    originalProvide(name, value)
-    return () => { ctx.removeService(name) }
-  }
-  return ctx
-}
-
 test('registers service, locale, settings, footer, dialog and header pill and cleans up symmetrically', async t => {
   assert.deepEqual(plugin.inject, ['locale', 'slots'])
-  const ctx = createHubContext()
+  const ctx = createTestContext()
   t.after(async () => { await ctx.dispose() })
   const commands: Record<string, unknown>[] = []
   ctx.setService('shortcuts', {
@@ -93,7 +83,7 @@ test('a rejected shortcut registration keeps the sidebar hub and the dialog slot
   const warnings: unknown[] = []
   const warn = console.warn
   console.warn = (...args: unknown[]) => { warnings.push(args[0]) }
-  const ctx = createHubContext()
+  const ctx = createTestContext()
   ctx.setService('shortcuts', {
     register() { throw new Error('Conflicting shortcut defaults') },
   })
