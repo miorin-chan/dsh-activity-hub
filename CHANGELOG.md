@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.3 — 2026-12-28
+
+- Use the shared activity protocol and device preference store for the sidebar feed.
+- Reduce the size of the client bundle by minifying it.
+
 ## 0.1.2 — 2026-12-26
 
 - Support the DSH 0.4.0 release line.
