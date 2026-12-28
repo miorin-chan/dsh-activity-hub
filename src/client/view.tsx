@@ -1,6 +1,6 @@
 import { Component, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { CSSProperties, ReactElement, RefObject } from 'react'
-import { createPortal } from 'react-dom'
+import { createPortal } from '@miorin/dsh-client-micro-ui/portal'
 import { IconLayersOutlineMedium, IconTriangleRightFillRegular, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { OverlayHandle } from '@miorin/dsh-global-overlay'

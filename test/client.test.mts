@@ -79,10 +79,32 @@ test('the footer row wraps in the collapsed rail too, so the badge stacks instea
   assert.doesNotMatch(source, /\.dah\[data-wide="true"\]\)\s*\{\s*flex-wrap/)
 })
 
-test('a rejected shortcut registration keeps the sidebar hub and the dialog slot', async () => {
+test('a conflicting shortcut binding falls back unbound and a double rejection keeps the hub and dialog slot', async () => {
   const warnings: unknown[] = []
   const warn = console.warn
   console.warn = (...args: unknown[]) => { warnings.push(args[0]) }
+  const conflictCommands: Record<string, unknown>[] = []
+  let calls = 0
+  const conflictCtx = createTestContext()
+  conflictCtx.setService('shortcuts', {
+    register(command: Record<string, unknown>) {
+      calls += 1
+      if (calls === 1) throw new Error('Conflicting shortcut defaults')
+      conflictCommands.push(command)
+      return () => { conflictCommands.splice(conflictCommands.indexOf(command), 1) }
+    },
+  })
+  try {
+    plugin.apply(conflictCtx as unknown as Parameters<Client['apply']>[0])
+    assert.equal(conflictCommands.length, 1)
+    assert.deepEqual(conflictCommands[0].defaults, {})
+    assert.equal(warnings.length, 1)
+  } finally {
+    await conflictCtx.dispose()
+  }
+  conflictCtx.assertClean()
+
+  warnings.length = 0
   const ctx = createTestContext()
   ctx.setService('shortcuts', {
     register() { throw new Error('Conflicting shortcut defaults') },
@@ -103,7 +125,7 @@ test('a rejected shortcut registration keeps the sidebar hub and the dialog slot
   assert.deepEqual(ids, [
     '@miorin/dsh-activity-hub', 'dsh-activity-hub-dialog', 'dsh-activity-hub', 'dsh-activity-hub',
   ])
-  assert.equal(warnings.length, 1)
+  assert.equal(warnings.length, 2)
   ctx.assertClean()
 })
 

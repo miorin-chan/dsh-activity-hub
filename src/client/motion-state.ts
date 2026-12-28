@@ -1,5 +1,7 @@
 /** Pure state reconciliation and capability checks for Activity hub motion. */
 
+import { prefersReducedMotion } from '@miorin/dsh-client-micro-ui/media'
+
 export const ROW_EXIT_MS = 230
 export const ROW_FLIP_MS = 240
 export const SECTION_EXIT_MS = 240
@@ -20,7 +22,7 @@ export function canAnimate(doc: Document | null | undefined = globalThis.documen
   return Boolean(
     doc && win && !doc.hidden
     && typeof win.matchMedia === 'function'
-    && !win.matchMedia('(prefers-reduced-motion: reduce)').matches
+    && !prefersReducedMotion(win)
     && typeof win.Element?.prototype?.animate === 'function',
   )
 }

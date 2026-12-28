@@ -1,3 +1,4 @@
+import { observeMediaQuery, REDUCED_MOTION_QUERY } from '@miorin/dsh-client-micro-ui/media'
 import { Component, createRef, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { AriaRole, ReactNode, RefObject, TransitionEvent } from 'react'
 import {
@@ -15,13 +16,11 @@ function subscribeMotionAbort(doc: Document | null | undefined, onAbort: () => v
   const win = doc?.defaultView
   if (!doc || !win) return () => {}
   const onHide = (): void => { if (doc.hidden) onAbort() }
-  const media = typeof win.matchMedia === 'function' ? win.matchMedia('(prefers-reduced-motion: reduce)') : null
-  const onReduce = (): void => { if (media?.matches) onAbort() }
   doc.addEventListener('visibilitychange', onHide)
-  media?.addEventListener?.('change', onReduce)
+  const stopReduce = observeMediaQuery(REDUCED_MOTION_QUERY, matches => { if (matches) onAbort() }, win)
   return () => {
     doc.removeEventListener('visibilitychange', onHide)
-    media?.removeEventListener?.('change', onReduce)
+    stopReduce()
   }
 }
 

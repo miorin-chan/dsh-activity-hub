@@ -1,6 +1,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-client-shortcuts/client'
-import { OVERLAY_MODAL, type OverlayHandle } from '@miorin/dsh-global-overlay'
+import type { OverlayHandle } from '@miorin/dsh-global-overlay'
+import { registerOverlayShortcut } from '@miorin/dsh-global-overlay/shortcuts'
 import { NS } from './locale.js'
 
 type ShortcutCommand = Parameters<Context['shortcuts']['register']>[0]
@@ -13,23 +14,17 @@ const BINDING = { code: 'KeyE', modifiers: ['primary', 'shift'] } as const
  */
 export function installDialogShortcut(ctx: Context, dialog: OverlayHandle): () => void {
   const t = ctx.locale.bind(NS)
-  try {
-    return ctx.shortcuts.register({
-      id: 'activityHub.dialog' as ShortcutCommand['id'],
-      label: () => t('dialogCommand'),
-      aliases: ['activity hub', 'control hub'],
-      defaults: {
-        'desktop:macos': BINDING, 'desktop:windows': BINDING, 'desktop:linux': BINDING,
-        'web:macos': BINDING, 'web:windows': BINDING,
-      },
-      regions: ['page', 'editable'],
-      modals: ['sidebar', OVERLAY_MODAL],
-      resolve: ({ modal, region }) => region !== 'terminal' && (modal === null || modal === 'sidebar' || modal === OVERLAY_MODAL)
-        ? { status: 'handled', run: dialog.toggle }
-        : { status: 'pass' },
-    })
-  } catch (error) {
-    console.warn(`${NS}: the dialog shortcut could not be registered`, error)
-    return () => {}
-  }
+  return registerOverlayShortcut(ctx.shortcuts, {
+    id: 'activityHub.dialog' as ShortcutCommand['id'],
+    label: () => t('dialogCommand'),
+    aliases: ['activity hub', 'control hub'],
+    binding: BINDING,
+    run: dialog.toggle,
+    onConflict: error => {
+      console.warn(`${NS}: the default dialog shortcut binding is unavailable`, error)
+    },
+    onError: error => {
+      console.warn(`${NS}: the dialog shortcut could not be registered`, error)
+    },
+  })
 }
