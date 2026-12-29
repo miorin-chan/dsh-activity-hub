@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.5 — 2026-12-29
+
+- Leave activity hub dialog shortcut unbound by default.
+- Add full-window showcase scene for organization profile.
+
 ## 0.1.4 — 2026-12-29
 
 - Merge the standalone background jobs, approval, and question collectors into built-in sub-plugins:
