@@ -52,13 +52,9 @@ test('registers service, locale, settings, footer, dialog and header pill and cl
     modals: string[]
     resolve: (context: { modal: string | null, region: string }) => { status: string, run?: () => void }
   }
-  const binding = { code: 'KeyE', modifiers: ['primary', 'shift'] }
   assert.equal(command.id, 'activityHub.dialog')
   assert.equal(command.label(), labels.zh.dialogCommand)
-  assert.deepEqual(command.defaults, {
-    'desktop:macos': binding, 'desktop:windows': binding, 'desktop:linux': binding,
-    'web:macos': binding, 'web:windows': binding,
-  })
+  assert.deepEqual(command.defaults, {})
   assert.deepEqual(command.regions, ['page', 'editable'])
   assert.deepEqual(command.modals, ['sidebar', 'dsh-global-overlay'])
   assert.equal(typeof command.resolve({ modal: null, region: 'page' }).run, 'function')
@@ -79,35 +75,17 @@ test('the footer row wraps in the collapsed rail too, so the badge stacks instea
   assert.doesNotMatch(source, /\.dah\[data-wide="true"\]\)\s*\{\s*flex-wrap/)
 })
 
-test('a conflicting shortcut binding falls back unbound and a double rejection keeps the hub and dialog slot', async () => {
+test('a rejected shortcut registration warns once and keeps the hub and dialog slot', async () => {
   const warnings: unknown[] = []
   const warn = console.warn
   console.warn = (...args: unknown[]) => { warnings.push(args[0]) }
-  const conflictCommands: Record<string, unknown>[] = []
   let calls = 0
-  const conflictCtx = createTestContext()
-  conflictCtx.setService('shortcuts', {
-    register(command: Record<string, unknown>) {
-      calls += 1
-      if (calls === 1) throw new Error('Conflicting shortcut defaults')
-      conflictCommands.push(command)
-      return () => { conflictCommands.splice(conflictCommands.indexOf(command), 1) }
-    },
-  })
-  try {
-    plugin.apply(conflictCtx as unknown as Parameters<Client['apply']>[0])
-    assert.equal(conflictCommands.length, 1)
-    assert.deepEqual(conflictCommands[0].defaults, {})
-    assert.equal(warnings.length, 1)
-  } finally {
-    await conflictCtx.dispose()
-  }
-  conflictCtx.assertClean()
-
-  warnings.length = 0
   const ctx = createTestContext()
   ctx.setService('shortcuts', {
-    register() { throw new Error('Conflicting shortcut defaults') },
+    register() {
+      calls += 1
+      throw new Error('Shortcut registration failed')
+    },
   })
   let ids: string[] = []
   try {
@@ -122,10 +100,11 @@ test('a conflicting shortcut binding falls back unbound and a double rejection k
     console.warn = warn
     await ctx.dispose()
   }
+  assert.equal(calls, 1)
   assert.deepEqual(ids, [
     '@miorin/dsh-activity-hub', 'dsh-activity-hub-dialog', 'dsh-activity-hub', 'dsh-activity-hub',
   ])
-  assert.equal(warnings.length, 2)
+  assert.equal(warnings.length, 1)
   ctx.assertClean()
 })
 

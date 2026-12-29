@@ -39,9 +39,8 @@ before installing here in a fresh checkout.
   The rail keeps a button to reconnect even with **Hide when empty** enabled.
   If a source is loading or offline and there are no items to count, the rail shows only the icon.
   On narrow screens, a header shortcut appears while attention items are waiting.
-- Press **Mod+Shift+E** (`⌘⇧E` on macOS, `Ctrl+Shift+E` elsewhere) to open or close the Activity hub dialog,
-  styled like the session and workspace dialogs.
-  Rebind it in **Settings → Shortcuts**; Linux Web starts unbound.
+- Assign a shortcut to **Activity hub window** in **Settings → Shortcuts** (unbound by default) to open
+  or close the Activity hub dialog, styled like the session and workspace dialogs.
   Session, workspace, and Activity hub dialogs share one slot: pressing another dialog's shortcut switches to it,
   so only one dialog is visible at a time.
   The dialog shares the sidebar list's order, total, and row actions,
