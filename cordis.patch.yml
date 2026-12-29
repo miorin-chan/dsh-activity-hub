@@ -1,5 +1,14 @@
-# Activates the bundle. The Host half is inert; the Client half ships through
-# package.json `dsh.client` and carries Activity hub.
+# Activates the Activity hub root bundle and its three built-in collector sub-plugins.
+# Background jobs start enabled; approval and question inboxes start disabled because
+# they collapse in-conversation cards into composer notices when active.
 - insert:
     - id: dsh-activity-hub
       name: '@miorin/dsh-activity-hub'
+    - id: dsh-activity-hub-background-jobs
+      name: '@miorin/dsh-activity-hub/background-jobs'
+    - id: dsh-activity-hub-approval
+      name: '@miorin/dsh-activity-hub/approval'
+      disabled: true
+    - id: dsh-activity-hub-question
+      name: '@miorin/dsh-activity-hub/question'
+      disabled: true

@@ -14,9 +14,16 @@ before installing here in a fresh checkout.
 
 ## Usage
 
-- **Activity hub** appears near the bottom of the left sidebar whenever registered sources (such
-  as `@miorin/dsh-approval-inbox`, `@miorin/dsh-question-inbox`, `@miorin/dsh-background-jobs-sidebar`,
-  or `@miorin/dsh-byo-service-hosts`) publish items.
+- **Activity hub** appears near the bottom of the left sidebar with built-in sub-plugins
+  for background jobs (`@miorin/dsh-activity-hub/background-jobs`, enabled by default),
+  tool approvals (`@miorin/dsh-activity-hub/approval`, disabled by default),
+  and questions (`@miorin/dsh-activity-hub/question`, disabled by default),
+  plus any external registered sources (such as `@miorin/dsh-byo-service-hosts` or `@miorin/dsh-watched-sessions`).
+- Toggle any built-in sub-plugin in **Plugins** or **Settings → Atlas** without restarting DSH.
+  Enabling a built-in approval or question sub-plugin collapses native conversation cards
+  into compact notices below the message field,
+  and automatically suspends any legacy standalone collector (`@miorin/dsh-approval-inbox`,
+  `@miorin/dsh-question-inbox`, or `@miorin/dsh-background-jobs-sidebar`) if still installed.
 - Status dots convey urgency (warning accent for blocking actions and stopping tasks,
   business accent for running tasks), while trailing tags identify each item's type.
 - Click an item to run the source plugin's action (open an anchored review overlay or jump to the owning session).

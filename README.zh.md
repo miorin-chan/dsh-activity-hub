@@ -12,9 +12,15 @@
 
 ## 使用
 
-- 安装任一采集源插件（如 `@miorin/dsh-approval-inbox`、`@miorin/dsh-question-inbox`、
-  `@miorin/dsh-background-jobs-sidebar` 或 `@miorin/dsh-byo-service-hosts`）后，
-  其条目会自动平铺显示在侧栏底部 **中控台** 中。
+- 内置三个子插件：**侧栏后台任务**（`@miorin/dsh-activity-hub/background-jobs`，
+  默认启用）、**侧栏待审批**（`@miorin/dsh-activity-hub/approval`，
+  默认关闭）与 **侧栏待答复**（`@miorin/dsh-activity-hub/question`，默认关闭），
+  并继续汇总其他接入 `sidebarActivityHub` 的外部插件（如 `@miorin/dsh-byo-service-hosts`、
+  `@miorin/dsh-watched-sessions`）。
+- 在 **插件** 或 **设置 → 模块化改良计划** 中开关子插件即可实时生效，无需重启 DSH。
+  启用内置审批或待答复子插件后，会话内的原生审批或提问卡片会收起为输入框下方的提示条；
+  若本机仍装着旧版独立包（`@miorin/dsh-approval-inbox`、
+  `@miorin/dsh-question-inbox` 或 `@miorin/dsh-background-jobs-sidebar`），对应的旧源会自动挂起，停用内置子插件后恢复。
 - 左侧圆点表示紧迫度（警告强调色代表阻塞待决策或正在停止，业务强调色代表后台运行中），第一行右侧极短标签标明条目类型。
 - 点击条目会调用对应采集源注册的交互（如原地弹出审批/服务启动浮层，或直接跳转到来源会话）；共享任务等只读条目不可点击。
 - 标题显示所有来源的条目总数。空闲会话和只读条目各计一次，完成回执在原位短暂停留，不计入总数。

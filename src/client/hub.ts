@@ -19,6 +19,15 @@ import {
 
 const URGENCY_RANK: Record<ActivityUrgency, number> = { attention: 4, warning: 3, active: 2, info: 1 }
 
+// When a built-in sub-plugin is active, suspend any older standalone collector for the same feed
+// (including its composer takeover). If the built-in row is disabled, the standalone copy keeps working.
+const LEGACY_SUPERSEDED_BY: Readonly<Record<string, readonly string[]>> = {
+  'dsh-approval-inbox': ['dsh-activity-hub.approval'],
+  'dsh-approval-inbox.approval': ['dsh-activity-hub.approval'],
+  'dsh-question-inbox': ['dsh-activity-hub.question'],
+  'dsh-background-jobs-sidebar': ['dsh-activity-hub.background-jobs'],
+}
+
 export type HubRow = ActivityRow
 
 /** The surface that hosts a source's overlay: the sidebar footer (with its rail popover) or the dialog. */
@@ -348,8 +357,9 @@ export function createActivityHub(): ActivityHubController {
       || (source.status !== undefined && !isHostObservable(source.status))
       || (source.keepMounted !== undefined && !isHostObservable(source.keepMounted))
       || !Array.isArray(suppressedBy) || suppressedBy.some(id => typeof id !== 'string' || !id.trim() || id === source.id)) return () => {}
+    const effectiveSuppressedBy = [...new Set([...suppressedBy, ...(LEGACY_SUPERSEDED_BY[source.id] ?? [])])]
     const entry: RegisteredSource = {
-      source, suppressedBy: [...suppressedBy], enabled: false,
+      source, suppressedBy: effectiveSuppressedBy, enabled: false,
       order: typeof source.order === 'number' && Number.isFinite(source.order) ? source.order : 100,
       items: [], keepMounted: false,
     }

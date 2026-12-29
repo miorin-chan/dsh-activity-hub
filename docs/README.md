@@ -7,11 +7,26 @@
 
 ## `sidebarActivityHub` v1 协议与宿主接口
 
-中控台为纯 Client 侧插件（`src/host/index.ts` 为空壳），
-通过 `ctx.provide('sidebarActivityHub', api)` 暴露 v1 服务，并注册 `sidebar.footer.action`（`order: 90`）、
+中控台通过 `ctx.provide('sidebarActivityHub', api)` 暴露 v1 服务，并注册 `sidebar.footer.action`（`order: 90`）、
 `conversation.session.header.utilities`（`order: -80`）与 `plugins.bundle.config`，
 另注册 `shell.overlay`（`id: dsh-activity-hub-dialog`，
 `order: 90`）承载[浮窗版本](#浮窗版本)与空白新会话页（Hero）的右侧收起态回退入口。
+
+### 内置子插件与宿主路由
+
+`cordis.patch.yml` 声明四行：根行 `@miorin/dsh-activity-hub` 与三个子插件行 `./background-jobs`（默认启用）、
+`./approval`（默认 `disabled: true`）、`./question`（默认 `disabled: true`）。
+
+- 宿主入口 `src/host/index.ts` 提供 `ctx.dshActivityHubHost` 注册表，不声明顶层 `export const inject`，
+  避免根行或子行停留在 `fiberPhase: 'pending'`。
+  子插件入口 `src/lib/{background-jobs,approval,question}.ts` 同样不导出顶层 `inject`，
+  在 `apply(ctx)` 内通过 `ctx.inject(['dshActivityHubHost'], ...)` 注册活跃状态。
+- `GET /api/dsh-activity-hub.subplugins` 返回 `{ subplugins: string[] }`。
+  客户端在启动、`connection/reset` 与 `plugin-manager/changed` 时拉取该清单并热挂载或卸载内置采集器。
+- `GET /api/dsh-activity-hub.jobs`（SSE）仅在 `./background-jobs` 活跃期间注册并订阅 `jobs.events`，
+  关闭子插件时立即断开现有流并注销路由与监听。
+- `src/client/hub.ts` 内置 `LEGACY_SUPERSEDED_BY`：当内置子插件活跃时，自动挂起旧版独立采集源 `dsh-approval-inbox`、
+  `dsh-approval-inbox.approval`、`dsh-question-inbox` 与 `dsh-background-jobs-sidebar`；内置子插件停用时旧源恢复生效。
 
 采集插件通过运行时 `ctx.inject(['sidebarActivityHub'], scope => ...)` 可选接入中控台。
 校验 `version === 1` 后调用 `registerSource(source)`，无需在 `package.json` 的 `dsh.client.inject` 中声明依赖。

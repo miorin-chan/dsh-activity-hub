@@ -5,6 +5,7 @@
     {
       "id": "surface",
       "control": "switch",
+      "row": ".",
       "group": "@miorin/dsh-atlas-profile#activity",
       "surface": ["sidebar-bottom"],
       "landmark": {
@@ -45,6 +46,237 @@
             "zh": "开启"
           },
           "target": { "enabled": true }
+        },
+        {
+          "id": "off",
+          "label": {
+            "de": "Aus",
+            "en": "Off",
+            "es": "Desactivado",
+            "fr": "Désactivé",
+            "ja": "オフ",
+            "pt": "Desativado",
+            "ru": "Выкл.",
+            "zh": "关闭"
+          },
+          "target": { "enabled": false }
+        }
+      ]
+    },
+    {
+      "id": "background-jobs",
+      "control": "switch",
+      "row": "./background-jobs",
+      "group": "@miorin/dsh-atlas-profile#activity",
+      "surface": ["sidebar-bottom"],
+      "landmark": {
+        "anchor": "activity-hub",
+        "text": {
+          "en": "In Activity hub at the bottom of the sidebar. Lists running background jobs from all sessions.",
+          "zh": "在侧栏底部「中控台」中实时查看所有会话的后台任务。",
+          "ja": "サイドバー下部のアクティビティハブに、全セッションのバックグラウンドタスクが並びます。",
+          "de": "In der Aktivitätszentrale unten in der Seitenleiste. Zeigt laufende Hintergrundaufgaben aller Sitzungen.",
+          "es": "En el Centro de actividad al pie de la barra lateral. Lista las tareas en segundo plano en curso.",
+          "fr": "Dans le Centre d’activité en bas du volet gauche. Affiche les tâches en arrière-plan en cours.",
+          "pt": "Na Central de atividades na base da barra lateral. Lista as tarefas em segundo plano ativas.",
+          "ru": "В Центре активности внизу боковой панели. Показывает фоновые задачи всех сеансов."
+        }
+      },
+      "title": {
+        "de": "Hintergrundaufgaben in der Seitenleiste",
+        "en": "Background jobs sidebar",
+        "es": "Tareas en segundo plano en la barra lateral",
+        "fr": "Tâches en arrière-plan dans la barre latérale",
+        "ja": "バックグラウンドタスクのサイドバー",
+        "pt": "Tarefas em segundo plano na barra lateral",
+        "ru": "Фоновые задачи в боковой панели",
+        "zh": "侧栏后台任务"
+      },
+      "joins": [
+        "@miorin/dsh-activity-hub#inbox"
+      ],
+      "options": [
+        {
+          "id": "on",
+          "label": {
+            "de": "Ein",
+            "en": "On",
+            "es": "Activado",
+            "fr": "Activé",
+            "ja": "オン",
+            "pt": "Ativado",
+            "ru": "Вкл.",
+            "zh": "开启"
+          },
+          "target": { "enabled": true },
+          "requires": [
+            {
+              "item": "@miorin/dsh-activity-hub#surface",
+              "option": "on"
+            }
+          ]
+        },
+        {
+          "id": "off",
+          "label": {
+            "de": "Aus",
+            "en": "Off",
+            "es": "Desactivado",
+            "fr": "Désactivé",
+            "ja": "オフ",
+            "pt": "Desativado",
+            "ru": "Выкл.",
+            "zh": "关闭"
+          },
+          "target": { "enabled": false }
+        }
+      ]
+    },
+    {
+      "id": "approval",
+      "control": "switch",
+      "row": "./approval",
+      "group": "@miorin/dsh-atlas-profile#activity",
+      "flags": {
+        "workflowImpact": {
+          "en": "When Activity hub is also enabled, approval cards stay collapsed. Open them from Activity hub or below the message field.",
+          "zh": "与侧栏中控台一起启用后，审批卡默认收起，从中控台或输入框下方打开。",
+          "ja": "アクティビティハブも有効にすると、承認カードは折りたたまれます。アクティビティハブまたは入力欄の下から開きます。",
+          "de": "Ist auch die Aktivitätszentrale aktiviert, bleiben Freigabekarten eingeklappt. Öffnen Sie sie über die Aktivitätszentrale oder unter dem Eingabefeld.",
+          "es": "Si el Centro de actividad también está activado, las tarjetas de aprobación permanecen contraídas. Ábralas desde el Centro de actividad o bajo el campo de mensaje.",
+          "fr": "Si le Centre d’activité est aussi activé, les cartes d’approbation restent repliées. Ouvrez-les depuis le Centre d’activité ou sous le champ de message.",
+          "pt": "Com a Central de atividades também ativada, os cartões de aprovação ficam recolhidos. Abra-os pela Central de atividades ou abaixo do campo de mensagem.",
+          "ru": "Если включён и Центр активности, карточки одобрения остаются свёрнутыми. Открывайте их из Центра активности или под полем сообщения."
+        }
+      },
+      "surface": ["sidebar-bottom", "composer"],
+      "landmark": {
+        "anchor": "activity-hub",
+        "text": {
+          "en": "Inside Activity hub at the bottom of the sidebar. Approve or reject tool requests in place.",
+          "zh": "在侧栏底部的「中控台」中，原地拒绝或允许各会话的工具审批请求。",
+          "ja": "サイドバー下部のアクティビティハブ内で、ツール承認依頼をその場で処理できます。",
+          "de": "In der Aktivitätszentrale unten in der Seitenleiste. Tool-Anfragen lassen sich direkt beantworten.",
+          "es": "En el Centro de actividad al pie de la barra lateral. Gestione las aprobaciones sin cambiar de sesión.",
+          "fr": "Dans le Centre d’activité en bas du volet gauche. Répondez sur place aux demandes d’outils.",
+          "pt": "Na Central de atividades na base da barra lateral. Aprove ou recuse solicitações no local.",
+          "ru": "В Центре активности внизу боковой панели. Одобряйте или отклоняйте запросы на месте."
+        }
+      },
+      "title": {
+        "de": "Freigaben in der Seitenleiste",
+        "en": "Approval inbox",
+        "es": "Bandeja de aprobaciones",
+        "fr": "Demandes d’approbation",
+        "ja": "サイドバーの承認待ちリスト",
+        "pt": "Caixa de aprovações",
+        "ru": "Запросы на одобрение",
+        "zh": "侧栏待审批"
+      },
+      "joins": [
+        "@miorin/dsh-activity-hub#inbox"
+      ],
+      "options": [
+        {
+          "id": "on",
+          "label": {
+            "de": "Ein",
+            "en": "On",
+            "es": "Activado",
+            "fr": "Activé",
+            "ja": "オン",
+            "pt": "Ativado",
+            "ru": "Вкл.",
+            "zh": "开启"
+          },
+          "target": { "enabled": true },
+          "requires": [
+            {
+              "item": "@miorin/dsh-activity-hub#surface",
+              "option": "on"
+            }
+          ]
+        },
+        {
+          "id": "off",
+          "label": {
+            "de": "Aus",
+            "en": "Off",
+            "es": "Desactivado",
+            "fr": "Désactivé",
+            "ja": "オフ",
+            "pt": "Desativado",
+            "ru": "Выкл.",
+            "zh": "关闭"
+          },
+          "target": { "enabled": false }
+        }
+      ]
+    },
+    {
+      "id": "question",
+      "control": "switch",
+      "row": "./question",
+      "group": "@miorin/dsh-atlas-profile#activity",
+      "flags": {
+        "workflowImpact": {
+          "en": "When Activity hub is also enabled, question forms stay collapsed. Open them from Activity hub or below the message field.",
+          "zh": "与侧栏中控台一起启用后，答题界面默认收起，从中控台或输入框下方打开。",
+          "ja": "アクティビティハブも有効にすると、質問への回答画面は折りたたまれます。アクティビティハブまたは入力欄の下から開きます。",
+          "de": "Ist auch die Aktivitätszentrale aktiviert, bleiben Frageformulare eingeklappt. Öffnen Sie sie über die Aktivitätszentrale oder unter dem Eingabefeld.",
+          "es": "Si el Centro de actividad también está activado, los formularios de preguntas permanecen contraídos. Ábralos desde el Centro de actividad o bajo el campo de mensaje.",
+          "fr": "Si le Centre d’activité est aussi activé, les formulaires de questions restent repliés. Ouvrez-les depuis le Centre d’activité ou sous le champ de message.",
+          "pt": "Com a Central de atividades também ativada, os formulários de perguntas ficam recolhidos. Abra-os pela Central de atividades ou abaixo do campo de mensagem.",
+          "ru": "Если включён и Центр активности, формы с вопросами остаются свёрнутыми. Открывайте их из Центра активности или под полем сообщения."
+        }
+      },
+      "surface": ["sidebar-bottom", "composer"],
+      "landmark": {
+        "anchor": "activity-hub",
+        "text": {
+          "en": "In Activity hub or below the message box. Answer agent questions without leaving your draft.",
+          "zh": "在侧栏底部「中控台」或输入框下方，不打断输入直接回答智能体提问。",
+          "ja": "アクティビティハブまたは入力欄の下に表示され、入力を止めずに回答できます。",
+          "de": "In der Aktivitätszentrale oder unter dem Eingabefeld. Beantworten Sie Rückfragen ohne Unterbrechung.",
+          "es": "En el Centro de actividad o bajo el campo de mensaje, sin interrumpir su borrador.",
+          "fr": "Dans le Centre d’activité ou sous la zone de saisie, sans interrompre votre rédaction.",
+          "pt": "Na Central de atividades ou abaixo do campo de mensagem, sem interromper sua digitação.",
+          "ru": "В Центре активности или под полем ввода — отвечайте на вопросы, не прерывая набор."
+        }
+      },
+      "title": {
+        "de": "Offene Fragen",
+        "en": "Question inbox",
+        "es": "Preguntas pendientes",
+        "fr": "Questions en attente",
+        "ja": "回答待ち",
+        "pt": "Perguntas pendentes",
+        "ru": "Вопросы без ответа",
+        "zh": "侧栏待答复"
+      },
+      "joins": [
+        "@miorin/dsh-activity-hub#inbox"
+      ],
+      "options": [
+        {
+          "id": "on",
+          "label": {
+            "de": "Ein",
+            "en": "On",
+            "es": "Activado",
+            "fr": "Activé",
+            "ja": "オン",
+            "pt": "Ativado",
+            "ru": "Вкл.",
+            "zh": "开启"
+          },
+          "target": { "enabled": true },
+          "requires": [
+            {
+              "item": "@miorin/dsh-activity-hub#surface",
+              "option": "on"
+            }
+          ]
         },
         {
           "id": "off",

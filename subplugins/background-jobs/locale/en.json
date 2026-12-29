@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Background jobs sidebar",
+    "description": "Shows running background jobs from every session in Activity hub."
+  }
+}
