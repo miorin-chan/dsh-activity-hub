@@ -3,8 +3,9 @@ allowBuilds:
   'esbuild@0.28.2': false
 minimumReleaseAgeExclude:
   - '@miorin/dsh-activity-bus@0.1.0 || 0.1.1'
+  - '@miorin/dsh-client-micro-ui@0.1.1'
   - '@miorin/dsh-client-preferences@0.1.0'
-  - '@miorin/dsh-global-overlay@0.1.0'
+  - '@miorin/dsh-global-overlay@0.1.0 || 0.1.1'
   - '@miorin/dsh-http-bridge@0.1.0'
   - '@miorin/dsh-interaction-ui@0.1.0'
   - '@miorin/dsh-plugin-knobs-ui@0.1.2 || 0.1.3'

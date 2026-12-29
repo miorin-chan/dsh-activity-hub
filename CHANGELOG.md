@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.4 — 2026-12-29
+
+- Merge the standalone background jobs, approval, and question collectors into built-in sub-plugins:
+  `./background-jobs` (enabled by default), `./approval` (disabled by default, item-level `workflowImpact`),
+  and `./question` (disabled by default, item-level `workflowImpact`).
+- Add `GET /api/dsh-activity-hub.subplugins` for live sub-plugin syncing, mount `jobs.events`
+  and `GET /api/dsh-activity-hub.jobs` SSE only while `background-jobs` is active,
+  and deduplicate superseded legacy collectors with `LEGACY_SUPERSEDED_BY`.
+- Pin `@miorin/dsh-client-micro-ui` and `@miorin/dsh-global-overlay` to published `0.1.1` versions.
+
 ## 0.1.3 — 2026-12-28
 
 - Use the shared activity protocol and device preference store for the sidebar feed.
