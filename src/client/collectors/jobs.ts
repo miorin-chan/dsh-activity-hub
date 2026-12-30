@@ -6,10 +6,13 @@ import type {} from '@deepseek-ai/dsh-client-ui-slots'
 import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
 import { subscribeSse, type SseSubscription } from '@miorin/dsh-http-bridge/client'
 import { JOBS_PATH, parseActiveJobs, type ActiveJob } from '../../lib/jobs.js'
+import type { PluginContext } from '../index.js'
 import type { ActivityItem, ActivitySourceStatus, ReadableSource, SidebarActivityHubV1 } from '../protocol.js'
 import { createStateSource, disposeFork } from './shared.js'
 
 export const JOBS_NS = 'dsh-activity-hub.jobs'
+type JobsContext = PluginContext & Pick<Context, 'sessions' | 'workspaces' | 'uiWorkspace'>
+
 export const JOBS_SOURCE_ID = 'dsh-activity-hub.background-jobs'
 
 export const JOBS_LABELS = {
@@ -61,7 +64,7 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
   }
 }
 
-function createJobsBridge(ctx: Context, hub: SidebarActivityHubV1) {
+function createJobsBridge(ctx: JobsContext, hub: SidebarActivityHubV1) {
   const items = createStateSource<readonly ActivityItem[]>([])
   const status = createStateSource<ActivitySourceStatus>({ phase: 'ready' })
   let jobs: readonly ActiveJob[] = []
@@ -173,8 +176,8 @@ function createJobsBridge(ctx: Context, hub: SidebarActivityHubV1) {
   }
 }
 
-export function mountBackgroundJobs(ctx: Context, hub: SidebarActivityHubV1): () => void {
-  const fork = ctx.inject(['sessions', 'workspaces', 'uiWorkspace'], scope => {
+export function mountBackgroundJobs(ctx: Pick<Context, 'inject'>, hub: SidebarActivityHubV1): () => void {
+  const fork = ctx.inject(['sessions', 'workspaces', 'uiWorkspace'], (scope: JobsContext) => {
     scope.effect(() => scope.locale.register(JOBS_NS, JOBS_LABELS), `${JOBS_NS}: locale`)
     scope.effect(() => {
       const bridge = createJobsBridge(scope, hub)

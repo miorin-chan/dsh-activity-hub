@@ -1,4 +1,4 @@
-import type { Context } from '@deepseek-ai/cordis'
+import type { QuestionContext } from './index.js'
 import type {} from '@deepseek-ai/dsh-api-session-controller/client'
 import { extractMarkdownPlainText } from '@deepseek-ai/dsh-client-ui-primitives'
 import type {} from '@deepseek-ai/dsh-client-ui-session/client'
@@ -35,7 +35,7 @@ function titleOf(p: PendingQuestion) {
 interface Entry { id: string, title: string, timestamp: number }
 
 /** One registration may be suppressed and resumed repeatedly. No live feed during suppression. */
-export function createSource(ctx: Context, drafts: Drafts) {
+export function createSource(ctx: QuestionContext, drafts: Drafts) {
   let nextId = 0
   let disposed = false
   let snapshot: ActivityItem[] = []

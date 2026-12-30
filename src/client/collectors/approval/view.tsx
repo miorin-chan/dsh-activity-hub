@@ -7,7 +7,7 @@ import type { Inbox, Request } from './inbox.js'
 import { APPROVAL_NS } from './locale.js'
 import { Review, type Selection } from './review.js'
 
-export function reason(ctx: Context, p: Request): string {
+export function reason(ctx: Pick<Context, 'locale'>, p: Request): string {
   return (p.displayReason && ctx.locale.resolveText(p.displayReason)) || p.reason || p.toolName
 }
 
@@ -18,7 +18,7 @@ export interface ActiveReview extends Selection {
 /** Public slot anchors scope the style to the elected tool request. The built-in card
  * remains available in the conversation, including when the sidebar is off-screen. */
 export function CurrentApproval({ ctx, t, matched: p, renderFactorySlot, inbox }:
-  PropsLocale<typeof APPROVAL_NS> & PropsRenderFactories & { ctx: Context, inbox: Inbox, matched: Request }) {
+  PropsLocale<typeof APPROVAL_NS> & PropsRenderFactories & { ctx: Pick<Context, 'locale'>, inbox: Inbox, matched: Request }) {
   const open = useSyncExternalStore(inbox.subscribe, () => inbox.nativeOpen(p))
   return <ComposerNotice key={p.key} label={open ? t('close') : t('inbox')} summary={p.toolName}
     expanded={open} onToggle={next => inbox.showNative(p, next)}>
@@ -32,7 +32,7 @@ export function CurrentApproval({ ctx, t, matched: p, renderFactorySlot, inbox }
 }
 
 export function ApprovalOverlayHost({ ctx, inbox, selection, clear, overlay }: {
-  ctx: Context
+  ctx: Pick<Context, 'locale' | 'sessions' | 'uiWorkspace'>
   inbox: Inbox
   selection: ReadableSource<ActiveReview | undefined>
   clear: () => void

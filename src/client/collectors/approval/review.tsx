@@ -14,7 +14,7 @@ export interface Selection extends PanelTrigger {
 }
 
 type Props = PropsLocale<typeof APPROVAL_NS> & {
-  ctx: Context, inbox: Inbox, active: Selection,
+  ctx: Pick<Context, 'sessions'>, inbox: Inbox, active: Selection,
   onExit: (decision?: Decision, navigate?: boolean) => void,
   focusHeading: () => void,
 }

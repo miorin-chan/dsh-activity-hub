@@ -1,5 +1,5 @@
 import { useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
-import type { Context } from '@deepseek-ai/cordis'
+import type { QuestionContext } from './index.js'
 import type { ComposerChainProps } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import { MarkdownText } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { PendingQuestion, QuestionComposerProps } from '@deepseek-ai/dsh-client-ui-user-questions/client'
@@ -12,13 +12,13 @@ export interface Overlay { closePopover(): void, focusHeading(): void }
 export interface Activation { closePopover(): void, rowElement: HTMLButtonElement, event: MouseEvent }
 interface Selection { p: PendingQuestion, anchor: HTMLButtonElement, trigger?: PanelTrigger }
 interface Props {
-  ctx: Context
+  ctx: QuestionContext
   drafts: Drafts
   current(p: PendingQuestion): boolean
 }
 
 /** The hub owns sidebar overlays. A composer in another document uses its own body portal. */
-export function createPanels(ctx: Context, drafts: Drafts) {
+export function createPanels(ctx: QuestionContext, drafts: Drafts) {
   let active: Selection | undefined
   const listeners = new Set<() => void>()
   function select(next?: Selection) {

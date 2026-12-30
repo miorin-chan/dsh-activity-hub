@@ -34,7 +34,8 @@ declare module '@deepseek-ai/cordis' {
   }
 }
 
-export const inject = ['locale', 'slots']
+export const inject = ['locale', 'slots'] satisfies (keyof Context)[]
+export type PluginContext = Pick<Context, (typeof inject)[number] | 'effect' | 'inject' | 'on' | 'provide'>
 
 const FOOTER_SLOT = 'sidebar.footer.action'
 const HEADER_UTILITIES_SLOT = 'conversation.session.header.utilities'
@@ -53,7 +54,7 @@ async function fetchActiveSubplugins(): Promise<readonly string[] | null> {
   }
 }
 
-export function apply(ctx: Context): void {
+export function apply(ctx: PluginContext): void {
   ctx.effect(() => ctx.locale.register(NS, LABELS), `${NS}: locale`)
 
   const prefs = createPreferencesStore()
@@ -88,7 +89,7 @@ export function apply(ctx: Context): void {
   ))), `${NS}: dialog`)
 
   // Optional: a shell without the shortcuts service keeps the sidebar hub and loses only the dialog.
-  ctx.inject(['shortcuts'], scope => {
+  ctx.inject(['shortcuts'], (scope: PluginContext & Pick<Context, 'shortcuts'>) => {
     scope.effect(() => installDialogShortcut(scope, dialog), `${NS}: dialog shortcut`)
   })
 
@@ -140,7 +141,7 @@ export function apply(ctx: Context): void {
   }, `${NS}: subplugins`)
 
   // Subscribe to plugin manager updates only when the remote service is available.
-  ctx.inject(['remote'], remoteScope => {
+  ctx.inject(['remote'], (remoteScope: Pick<Context, 'effect' | 'remote'>) => {
     remoteScope.effect(() => remoteScope.remote.$on('plugin-manager/changed', () => {
       syncSubplugins()
     }), `${NS}: subplugins remote`)

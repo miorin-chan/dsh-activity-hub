@@ -16,7 +16,7 @@ type ShortcutCommand = Parameters<Context['shortcuts']['register']>[0]
  * Settings → Shortcuts; managed dialogs share the dsh-global-overlay scope, so the bound
  * keys close or switch to it.
  */
-export function installDialogShortcut(ctx: Context, dialog: OverlayHandle): () => void {
+export function installDialogShortcut(ctx: Pick<Context, 'locale' | 'shortcuts'>, dialog: OverlayHandle): () => void {
   const t = ctx.locale.bind(NS)
   const command: ShortcutCommand = {
     id: 'activityHub.dialog' as ShortcutCommand['id'],

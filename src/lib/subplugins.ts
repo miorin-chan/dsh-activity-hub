@@ -33,8 +33,8 @@ declare module '@deepseek-ai/cordis' {
  * sub-plugin rows reach `fiberPhase: 'active'` immediately even when the root
  * row is disabled, while still binding/unbinding cleanly with the root service.
  */
-export function activateSubplugin(ctx: Context, id: string): void {
-  ctx.inject(['dshActivityHubHost'], scope => {
+export function activateSubplugin(ctx: Pick<Context, 'inject'>, id: string): void {
+  ctx.inject(['dshActivityHubHost'], (scope: Pick<Context, 'effect' | 'dshActivityHubHost'>) => {
     scope.effect(() => scope.dshActivityHubHost.activate(id), `${PLUGIN_ID}: ${id} subplugin`)
   })
 }

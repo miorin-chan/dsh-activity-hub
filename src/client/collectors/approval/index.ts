@@ -7,11 +7,14 @@ import type { ComposerChainProps } from '@deepseek-ai/dsh-client-ui-conversation
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-ui-session/client'
 import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
+import type { PluginContext } from '../../index.js'
 import type { ActivityItem, ActivitySource, ReadableSource, SidebarActivityHubV1 } from '../../protocol.js'
 import { createStateSource, disposeFork } from '../shared.js'
 import { counter, createInbox, type Entry, type Inbox } from './inbox.js'
 import { APPROVAL_LABELS, APPROVAL_NS } from './locale.js'
 import { ApprovalOverlayHost, CurrentApproval, reason, type ActiveReview } from './view.js'
+
+type ApprovalContext = PluginContext & Pick<Context, 'sessions' | 'workspaces' | 'uiSession' | 'uiWorkspace'>
 
 export const APPROVAL_SOURCE_ID = 'dsh-activity-hub.approval'
 const COMPOSER_SLOT = 'conversation.composer'
@@ -29,7 +32,7 @@ function rowId(entry: Entry): string {
 }
 
 function createApprovalFeed(
-  ctx: Context,
+  ctx: ApprovalContext,
   inbox: Inbox,
   selection: ReadableSource<ActiveReview | undefined>,
 ): ReadableSource<readonly ActivityItem[]> & { dispose(): void } {
@@ -105,7 +108,7 @@ function createApprovalFeed(
   }
 }
 
-function startBridge(ctx: Context, nextId: () => number, keepMounted: ReturnType<typeof createStateSource<boolean>>) {
+function startBridge(ctx: ApprovalContext, nextId: () => number, keepMounted: ReturnType<typeof createStateSource<boolean>>) {
   const selection = createStateSource<ActiveReview | undefined>(undefined)
   selection.subscribe(() => keepMounted.set(selection.getSnapshot() !== undefined))
   const inbox = createInbox(ctx.uiSession.pendingInteractions, nextId)
@@ -128,8 +131,8 @@ function startBridge(ctx: Context, nextId: () => number, keepMounted: ReturnType
   }
 }
 
-export function mountApproval(ctx: Context, hub: SidebarActivityHubV1): () => void {
-  const fork = ctx.inject(['sessions', 'workspaces', 'uiSession', 'uiWorkspace'], scope => {
+export function mountApproval(ctx: Pick<Context, 'inject'>, hub: SidebarActivityHubV1): () => void {
+  const fork = ctx.inject(['sessions', 'workspaces', 'uiSession', 'uiWorkspace'], (scope: ApprovalContext) => {
     scope.effect(() => scope.locale.register(APPROVAL_NS, APPROVAL_LABELS), `${APPROVAL_NS}: locale`)
     scope.effect(() => {
       const nextId = counter()

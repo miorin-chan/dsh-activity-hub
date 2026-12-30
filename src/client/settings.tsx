@@ -56,7 +56,7 @@ function HubSettings({ t, store }: PropsLocale<typeof NS> & { store: Preferences
   </KnobsPanel>
 }
 
-export function registerSettings(ctx: Context, store: PreferencesStore): void {
+export function registerSettings(ctx: Pick<Context, 'effect' | 'slots'>, store: PreferencesStore): void {
   ctx.effect(() => ctx.slots.inject(CONFIG_SLOT, () => ctx.slots.register({
     name: CONFIG_SLOT,
     key: PACKAGE_NAME,

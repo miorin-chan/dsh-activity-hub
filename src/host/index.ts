@@ -23,7 +23,7 @@ import {
 } from '../lib/subplugins.js'
 
 // Client and Host both declare `sessions` on Cordis Context.
-type HostContext = Omit<Context, 'sessions'> & { sessions: SessionStore }
+type HostContext = Pick<Context, 'connection' | 'effect' | 'jobs'> & { sessions: SessionStore }
 
 function toActiveJob({ id, label, owner, startedAt, status }: JobView): ActiveJob | undefined {
   if (status === 'running' || status === 'stopping') return { id, label, owner, startedAt, status }
@@ -129,11 +129,11 @@ function mountJobsFeed(ctx: HostContext): () => void {
   }
 }
 
-export function apply(ctx: Context): void {
+export function apply(ctx: Pick<Context, 'inject' | 'provide'>): void {
   const registry = createHostSubpluginRegistry()
   ctx.provide('dshActivityHubHost', registry)
 
-  ctx.inject(['connection'], connScope => {
+  ctx.inject(['connection'], (connScope: Pick<Context, 'connection' | 'effect'>) => {
     registerFetchRoute(connScope, {
       path: SUBPLUGINS_PATH,
       methods: ['GET'],
