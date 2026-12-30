@@ -167,6 +167,8 @@ export const SHARED_STYLES = `
   }
   .dah-status-item:first-child .dah-status-text { padding-block-start: 4px; }
   .dah-status-item:last-child .dah-status-text { padding-block-end: 6px; }
+  /* Let the last notice finish fading before revealing the empty label. */
+  .dah:has(.dah-status-item[data-motion="exit"]) :is(.dah-empty, .dah-dialog-empty) { display: none; }
 
   @media (hover: hover) {
     button.dah-row:not(:disabled):hover {

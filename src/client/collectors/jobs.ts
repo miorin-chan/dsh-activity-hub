@@ -114,6 +114,12 @@ function createJobsBridge(ctx: Context, hub: SidebarActivityHubV1) {
     if (source) return
     phase = 'loading'
     project()
+    const unavailable = (): void => {
+      if (source !== stream || phase === 'unavailable') return
+      jobs = []
+      phase = 'unavailable'
+      project()
+    }
     const stream = subscribeSse(JOBS_PATH, {
       onEvent(event) {
         if (source !== stream) return
@@ -122,11 +128,10 @@ function createJobsBridge(ctx: Context, hub: SidebarActivityHubV1) {
         phase = parsed ? 'ready' : 'unavailable'
         project()
       },
-      onError() {
-        if (source !== stream) return
-        jobs = []
-        phase = 'unavailable'
-        project()
+      onError: unavailable,
+      onStateChange(state) {
+        // A clean EOF starts a reconnect without firing onError.
+        if (state === 'reconnecting') unavailable()
       },
     })
     source = stream

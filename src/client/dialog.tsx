@@ -3,7 +3,7 @@ import type { KeyboardEvent } from 'react'
 import { Modal } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { OVERLAY_MODAL, type OverlayHandle } from '@miorin/dsh-global-overlay'
-import type { ActivityHubController } from './hub.js'
+import { listState, type ActivityHubController } from './hub.js'
 import { NS } from './locale.js'
 import { DIALOG_STYLES, SHARED_STYLES } from './styles.js'
 import { AnimatedRowList, AnimatedStatusList, SourceBoundary, type ActivitySurfaceContext } from './view.js'
@@ -67,7 +67,7 @@ export function ActivityDialog({ hub, dialog, t }: PropsLocale<typeof NS> & {
         <SourceBoundary key={sourceId}><Overlay {...context} /></SourceBoundary>)
     : null
   const title = t('heading')
-  const count = projection.incomplete && !projection.total ? undefined : projection.total
+  const { empty, count } = listState(projection)
 
   return <>
     <Modal
@@ -98,7 +98,7 @@ export function ActivityDialog({ hub, dialog, t }: PropsLocale<typeof NS> & {
           context={context}
           resetKey="dialog"
         />
-        {projection.rows.length === 0 && <p className="dah-dialog-empty" role="status">{t('empty')}</p>}
+        {empty && <p className="dah-dialog-empty" role="status">{t('empty')}</p>}
         <AnimatedStatusList statuses={projection.statuses} resetKey="dialog" />
       </div>
     </Modal>

@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict'
 import { test, type TestContext } from 'node:test'
+import { getOverlayManager } from '@miorin/dsh-global-overlay'
 import {
   assertEightLocaleParity,
   createObservableSource,
   createTestContext,
+  installDomEnvironment,
   loadClientBundle,
 } from '@miorin/dsh-plugin-test-kit'
 import { callArguments, createInbox, operation } from '../src/client/collectors/approval/inbox.ts'
@@ -96,12 +98,129 @@ function setupTransport(t: TestContext, initialSubplugins: string[] = []) {
   return {
     setSubplugins(next: string[]) { subplugins = [...next] },
     pushJobs(rows: unknown) {
-      sseController?.enqueue(encoder.encode(`data: ${JSON.stringify(rows)}\n\n`))
+      sseController!.enqueue(encoder.encode(`retry: 0\ndata: ${JSON.stringify(rows)}\n\n`))
     },
+    disconnectJobs() { sseController!.close() },
+    failJobs() { sseController!.error(new Error('offline')) },
     get sseOpens() { return sseOpens },
     get sseCloses() { return sseCloses },
   }
 }
+
+async function mountJobSurfaces(t: TestContext) {
+  const dom = installDomEnvironment({ fromUrl: import.meta.url })
+  const roots = bundle.createRootManager()
+  const transport = setupTransport(t, ['background-jobs', 'approval', 'question'])
+  const pending = createObservableSource(new Map())
+  const sessions = createObservableSource({ byId: {} })
+  const workspaces = createObservableSource({ items: [], archivedSessionIds: [] })
+  const ctx = createTestContext({
+    activeLocale: 'zh',
+    services: {
+      sessions: { list: sessions, binding: () => undefined },
+      workspaces: { list: workspaces },
+      uiSession: { pendingInteractions: pending },
+      uiWorkspace: { openSession() {} },
+    },
+  })
+  t.after(async () => {
+    await roots.unmountAllAsync()
+    await ctx.dispose()
+    dom.restore()
+    ctx.assertClean([pending, sessions, workspaces])
+  })
+  plugin.apply(ctx as unknown as Parameters<Client['apply']>[0])
+  await flushMicrotasks()
+  const { locale } = ctx
+  await roots.mountSlotAsync(ctx.slots.require('sidebar.footer.action'), { locale, ownerProps: { wide: true } })
+  await roots.mountSlotAsync(ctx.slots.require('shell.overlay'), { locale })
+  await roots.act(async () => getOverlayManager().open('dsh-activity-hub'))
+  const find = (selector: string) => dom.document.querySelector<HTMLElement>(selector)
+  const checkStatus = (message: string) => {
+    for (const surface of ['section.dah', '.dah-dialog']) {
+      assert.equal(find(`${surface} .dah-statuses`)?.textContent, message)
+    }
+    assert.ok(!find('.dah-empty, .dah-dialog-empty'))
+  }
+  const push = (rows: unknown) => roots.act(async () => transport.pushJobs(rows))
+  return { window: dom.window, act: roots.act, pending, transport, find, checkStatus, push }
+}
+
+test('the sidebar and dialog wait for a valid jobs snapshot before reporting no activity', async t => {
+  const { checkStatus, find, push } = await mountJobSurfaces(t)
+  checkStatus('正在获取后台任务…')
+  assert.equal(find('.dah-dialog-count')?.textContent, '')
+  await push({ malformed: true })
+  checkStatus('暂时无法读取后台任务')
+  await push([])
+  assert.ok(!find('.dah-status-text'))
+  assert.equal(find('.dah-empty')?.textContent, '暂无动态')
+  assert.equal(find('.dah-dialog-empty')?.textContent, '暂无动态')
+  assert.equal(find('.dah-dialog-count')?.textContent, '0 项')
+})
+
+test('empty labels stay hidden while the final jobs notice is fading out', async t => {
+  const { act, find, push, window } = await mountJobSurfaces(t)
+  window.Element.prototype.animate = () => { throw new Error('unexpected reorder') }
+  await push([])
+  for (const selector of ['.dah-empty', '.dah-dialog-empty']) {
+    const label = find(selector)!
+    const exiting = label.closest('.dah')!.querySelector('.dah-status-item[data-motion="exit"]')
+    assert.ok(exiting)
+    assert.equal(window.getComputedStyle(label).display, 'none')
+    const event = new window.Event('transitionend', { bubbles: true })
+    Object.defineProperty(event, 'propertyName', { value: 'grid-template-rows' })
+    await act(async () => { exiting.dispatchEvent(event) })
+    assert.notEqual(window.getComputedStyle(label).display, 'none')
+  }
+})
+
+test('a clean jobs disconnect invalidates stale rows until the reconnect delivers a snapshot', async t => {
+  const { act, transport, checkStatus, push, find } = await mountJobSurfaces(t)
+  const job = { id: 'j', label: 'Build', startedAt: 1, status: 'running' }
+  await push([job])
+  assert.equal(find('.dah-dialog .dah-row-title')?.textContent, job.label)
+  await act(async () => transport.disconnectJobs())
+  checkStatus('暂时无法读取后台任务')
+  assert.ok(!find('.dah-row'))
+  assert.equal(transport.sseOpens, 2)
+  await push([job])
+  assert.ok(!find('.dah-status-text'))
+  assert.equal(find('section.dah .dah-row-title')?.textContent, job.label)
+  assert.equal(find('.dah-dialog .dah-row-title')?.textContent, job.label)
+})
+
+test('a jobs error leaves approvals and questions actionable on both surfaces', async t => {
+  const { act, transport, checkStatus, push, find, pending, window } = await mountJobSurfaces(t)
+  window.HTMLDialogElement.prototype.showModal = function () { this.open = true }
+  window.HTMLDialogElement.prototype.close = function () { this.open = false }
+  window.HTMLElement.prototype.getClientRects = () => [new window.DOMRect()] as unknown as DOMRectList
+  await push([])
+  await act(async () => transport.failJobs())
+  checkStatus('暂时无法读取后台任务')
+  const approval = approvalFixture().request('a')
+  const question = {
+    ...createObservableSource({ channel: 'waterfall', closed: false, state: 'open' }),
+    sessionId: 'q', key: 'q1', kind: 'question', questions: [{ id: 'one', question: '选择哪些？' }],
+    engage() {}, holdFocus() {}, releaseFocus() {}, answer() {}, dismiss() {},
+  }
+  await act(async () => pending.publish(new Map<string, unknown>([['a', approval], ['q', question]])))
+  checkStatus('暂时无法读取后台任务')
+  assert.equal(find('.dah-count')?.textContent, '2')
+  assert.equal(find('.dah-dialog-count')?.textContent, '2 项')
+  const open = async (surface: string, kind: string) => {
+    const button = find(`${surface} [data-hub-source="dsh-activity-hub.${kind}"] button`)
+    assert.ok(button)
+    await act(async () => button.click())
+    assert.equal(button.getAttribute('aria-expanded'), 'true')
+  }
+  await open('.dah-dialog', 'approval')
+  assert.ok(find('dialog button[data-choice="allowed-once"]:enabled'))
+  await act(async () => { find('dialog')!.dispatchEvent(new window.Event('cancel', { cancelable: true })) })
+  await act(async () => getOverlayManager().close())
+  await open('section.dah', 'question')
+  assert.ok(find('dialog textarea:enabled'))
+})
 
 test('live subplugin hot-toggle mounts and unmounts collectors, locales, and composer slots', async t => {
   const transport = setupTransport(t, [])

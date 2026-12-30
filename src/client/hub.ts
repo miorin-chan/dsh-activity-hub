@@ -58,11 +58,16 @@ interface HubProjection {
   readonly overlayOwner: OverlayOwner
 }
 
-export function footerState(view: HubProjection, wide: boolean, hideWhenEmpty: boolean) {
-  // A disconnected feed can only be refreshed by opening the rail popover.
+export function listState(view: HubProjection) {
   const empty = !view.rows.length && !view.statuses.length && !view.incomplete
-  const hidden = hideWhenEmpty && empty && !view.keepMounted && (wide || !view.hasLazySource)
   const count = view.incomplete && !view.total ? undefined : view.total
+  return { empty, count }
+}
+
+export function footerState(view: HubProjection, wide: boolean, hideWhenEmpty: boolean) {
+  const { empty, count } = listState(view)
+  // A disconnected feed can only be refreshed by opening the rail popover.
+  const hidden = hideWhenEmpty && empty && !view.keepMounted && (wide || !view.hasLazySource)
   return { empty, hidden, count }
 }
 
@@ -239,8 +244,8 @@ export function createActivityHub(): ActivityHubController {
   function rebuild(handoff = false) {
     if (disposed || changingSources) return
     projection = project(sources.values(), projection, handoff, autoExpandSuppressors.size > 0, overlayOwner)
-    // Only the footer consumes status, overlay retention and expansion policy. Every new
-    // registration or reattachment gets fresh item identities even if its labels match.
+    // Status and overlay changes alone leave the public feed unchanged. Each registration
+    // or reattachment gets fresh item identities even if its labels match.
     const { rows, attentionKeys, attentionRevision } = projection
     const feedChanged = attentionRevision !== feedSnapshot.attentionRevision
       || rows.length !== feedSnapshot.rows.length
