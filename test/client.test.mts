@@ -5,6 +5,7 @@ import {
   assertEightLocaleParity,
   createMemoryStorage,
   createObservableSource,
+  createTestConfigForm,
   createTestContext,
   loadClientBundle,
 } from '@miorin/dsh-plugin-test-kit'
@@ -17,7 +18,7 @@ const bundle = loadClientBundle<Client>(new URL('../client.js', import.meta.url)
 const plugin = bundle.plugin
 
 test('registers service, locale, settings, footer, dialog and header pill and cleans up symmetrically', async t => {
-  assert.deepEqual(plugin.inject, ['locale', 'slots'])
+  assert.deepEqual(plugin.inject, ['locale', 'slots', 'configForms'])
   const ctx = createTestContext()
   t.after(async () => { await ctx.dispose() })
   const commands: Record<string, unknown>[] = []
@@ -598,7 +599,7 @@ test('a blocker registered during subscription never publishes both sources', ()
   hub.dispose()
 })
 
-test('persists preferences and preserves defaults when storage fails', t => {
+test('migrates only valid legacy attention choices and keeps the other two preferences local', async t => {
   const prevWindow = Object.getOwnPropertyDescriptor(globalThis, 'window')
   t.after(() => {
     if (prevWindow !== undefined) Object.defineProperty(globalThis, 'window', prevWindow)
@@ -610,27 +611,35 @@ test('persists preferences and preserves defaults when storage fails', t => {
     configurable: true,
     writable: true,
   })
-  const store = plugin.createPreferencesStore()
-  assert.deepEqual(store.getSnapshot(), {
-    hideWhenEmpty: false,
-    defaultExpanded: true,
-    autoExpandAttention: true,
-  })
-  assert.equal(store.set('hideWhenEmpty', true), true)
-  assert.equal(store.set('defaultExpanded', false), true)
-  assert.equal(store.set('autoExpandAttention', false), true)
+  const key = 'dsh.activity-hub.auto-expand-attention.v1'
+  const form = createTestConfigForm({ autoExpandAttention: true })
+  storage.setItem(key, 'corrupt')
+  const store = plugin.createPreferencesStore(form)
+  assert.equal(store.profile.getSnapshot().autoExpandAttention, true)
+  assert.deepEqual(form.writes, [])
+  assert.equal(store.local.set('hideWhenEmpty', true), true)
+  assert.equal(store.local.set('defaultExpanded', false), true)
   assert.equal(storage.getItem(plugin.PREF_KEYS.hideWhenEmpty), 'true')
-  const restored = plugin.createPreferencesStore()
-  assert.deepEqual(restored.getSnapshot(), { hideWhenEmpty: true, defaultExpanded: false, autoExpandAttention: false })
-  restored.dispose()
   store.dispose()
 
-  // Blocked localStorage returns false without mutating snapshot.
+  storage.setItem(key, '0')
+  const restored = plugin.createPreferencesStore(form)
+  await new Promise(resolve => setImmediate(resolve))
+  assert.deepEqual(restored.local.getSnapshot(), { hideWhenEmpty: true, defaultExpanded: false })
+  assert.deepEqual(form.writes, [{
+    kind: 'mutate', ops: [{ op: 'set', path: ['autoExpandAttention'], value: false }], expectedRevision: 1,
+  }])
+  assert.equal(storage.getItem(key), null)
+  assert.equal(restored.profile.getSnapshot().autoExpandAttention, false)
+  restored.dispose()
+
   storage.setBlocked(true)
-  const blocked = plugin.createPreferencesStore()
-  assert.equal(blocked.getSnapshot().hideWhenEmpty, false)
-  assert.equal(blocked.set('defaultExpanded', false), false)
-  assert.equal(blocked.getSnapshot().defaultExpanded, true)
+  const blocked = plugin.createPreferencesStore(form)
+  assert.equal(blocked.local.getSnapshot().hideWhenEmpty, false)
+  assert.equal(blocked.local.set('defaultExpanded', false), false)
+  assert.equal(blocked.local.getSnapshot().defaultExpanded, true)
+  assert.equal(await blocked.profile.set('autoExpandAttention', true), true)
+  assert.equal(blocked.profile.getSnapshot().autoExpandAttention, true)
   blocked.dispose()
 })
 

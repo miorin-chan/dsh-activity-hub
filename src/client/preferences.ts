@@ -1,56 +1,51 @@
+import type { ConfigForm } from '@deepseek-ai/dsh-client-ui-settings/client'
+import { createProfilePreferences } from '@miorin/dsh-client-preferences/profile'
 import {
   booleanPreferenceCodec,
   createKeyedPreferencesStore,
   resolveLocalStorage,
 } from '@miorin/dsh-client-preferences/storage'
-import type { ReadableSource } from './protocol.js'
 
 export const PREF_KEYS = {
   hideWhenEmpty: 'dsh.activity-hub.hide-when-empty.v1',
   defaultExpanded: 'dsh.activity-hub.default-expanded.v1',
-  autoExpandAttention: 'dsh.activity-hub.auto-expand-attention.v1',
 } as const
+const LEGACY_ATTENTION = 'dsh.activity-hub.auto-expand-attention.v1'
 
-export type PreferenceKey = keyof typeof PREF_KEYS
-export type HubPreferences = Readonly<Record<PreferenceKey, boolean>>
+export interface HubProfile { autoExpandAttention: boolean }
+export type PreferenceKey = keyof typeof PREF_KEYS | keyof HubProfile
+export type PreferencesStore = ReturnType<typeof createPreferencesStore>
 
-const DEFAULTS: HubPreferences = {
-  hideWhenEmpty: false,
-  defaultExpanded: true,
-  autoExpandAttention: true,
+function readLegacy() {
+  const raw = resolveLocalStorage()?.getItem(LEGACY_ATTENTION)
+  if (raw === 'true' || raw === '1') return true
+  if (raw === 'false' || raw === '0') return false
 }
 
-const CODECS = {
-  hideWhenEmpty: booleanPreferenceCodec(DEFAULTS.hideWhenEmpty),
-  defaultExpanded: booleanPreferenceCodec(DEFAULTS.defaultExpanded),
-  autoExpandAttention: booleanPreferenceCodec(DEFAULTS.autoExpandAttention),
-} as const
-
-export function readPreferences(): HubPreferences {
-  const storage = resolveLocalStorage()
-  const read = (key: PreferenceKey): boolean => {
-    try {
-      return CODECS[key].parse(storage?.getItem(PREF_KEYS[key]) ?? null)
-    } catch {
-      return DEFAULTS[key]
-    }
-  }
-  return {
-    hideWhenEmpty: read('hideWhenEmpty'),
-    defaultExpanded: read('defaultExpanded'),
-    autoExpandAttention: read('autoExpandAttention'),
-  }
-}
-
-export interface PreferencesStore extends ReadableSource<HubPreferences> {
-  set(key: PreferenceKey, value: boolean): boolean
-  dispose(): void
-}
-
-export function createPreferencesStore(): PreferencesStore {
-  return createKeyedPreferencesStore<Record<PreferenceKey, boolean>>({
+export function createPreferencesStore(form: ConfigForm<HubProfile>) {
+  const profile = createProfilePreferences<HubProfile>(form, {
+    autoExpandAttention: {
+      defaultValue: true,
+      validate: (value): value is boolean => typeof value === 'boolean',
+      readLegacy,
+      clearLegacy(value) {
+        if (readLegacy() === value) resolveLocalStorage()?.removeItem?.(LEGACY_ATTENTION)
+      },
+    },
+  })
+  const local = createKeyedPreferencesStore<Record<keyof typeof PREF_KEYS, boolean>>({
     keys: PREF_KEYS,
-    codecs: CODECS,
+    codecs: {
+      hideWhenEmpty: booleanPreferenceCodec(false),
+      defaultExpanded: booleanPreferenceCodec(true),
+    },
     onWriteFailure: 'keep',
   })
+  return {
+    local, profile, form,
+    dispose() {
+      profile.dispose()
+      local.dispose()
+    },
+  }
 }

@@ -22,7 +22,7 @@ import { mountQuestion } from './collectors/question/index.js'
 import { ActivityDialog } from './dialog.js'
 import { createActivityHub } from './hub.js'
 import { LABELS, NS } from './locale.js'
-import { createPreferencesStore } from './preferences.js'
+import { createPreferencesStore, type HubProfile } from './preferences.js'
 import { ACTIVITY_HUB_SERVICE } from './protocol.js'
 import { registerSettings } from './settings.js'
 import { installDialogShortcut } from './shortcut.js'
@@ -34,7 +34,7 @@ declare module '@deepseek-ai/cordis' {
   }
 }
 
-export const inject = ['locale', 'slots'] satisfies (keyof Context)[]
+export const inject = ['locale', 'slots', 'configForms'] satisfies (keyof Context)[]
 export type PluginContext = Pick<Context, (typeof inject)[number] | 'effect' | 'inject' | 'on' | 'provide'>
 
 const FOOTER_SLOT = 'sidebar.footer.action'
@@ -57,7 +57,7 @@ async function fetchActiveSubplugins(): Promise<readonly string[] | null> {
 export function apply(ctx: PluginContext): void {
   ctx.effect(() => ctx.locale.register(NS, LABELS), `${NS}: locale`)
 
-  const prefs = createPreferencesStore()
+  const prefs = createPreferencesStore(ctx.configForms.get<HubProfile>(NS))
   ctx.effect(() => () => prefs.dispose(), `${NS}: preferences`)
 
   const hub = createActivityHub()
@@ -147,7 +147,7 @@ export function apply(ctx: PluginContext): void {
     }), `${NS}: subplugins remote`)
   })
 
-  let pageExpanded = prefs.getSnapshot().defaultExpanded
+  let pageExpanded = prefs.local.getSnapshot().defaultExpanded
   const onExpandedChange = (next: boolean): void => {
     pageExpanded = next
   }

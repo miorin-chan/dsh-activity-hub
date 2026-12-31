@@ -17,7 +17,6 @@ export const LABELS = withKnobsLabels({
     expandByDefaultHint: 'Start with Activity hub expanded when opening or reloading DSH.',
     autoExpandAttention: 'Auto-expand on attention items',
     autoExpandAttentionHint: 'Expand the list when a new approval or other action-required item arrives.',
-    saveFailed: 'Could not save this preference in this browser.',
   },
   zh: {
     heading: '中控台',
@@ -32,7 +31,6 @@ export const LABELS = withKnobsLabels({
     expandByDefaultHint: '打开或刷新页面时默认展开中控台列表；仅影响下次加载。',
     autoExpandAttention: '有待处理请求时自动展开',
     autoExpandAttentionHint: '收到新的待审批或其他需要确认的事项时自动展开列表；后台任务启动不会强行撑开。',
-    saveFailed: '当前浏览器无法保存此偏好设置。',
   },
   ja: {
     heading: 'アクティビティハブ',
@@ -47,7 +45,6 @@ export const LABELS = withKnobsLabels({
     expandByDefaultHint: 'DSH を開いたときや再読み込み時にアクティビティハブを展開状態で開始します。',
     autoExpandAttention: '要対応の到着時に自動展開',
     autoExpandAttentionHint: '新しい承認待ちなどの対応が必要な項目が届いたときに自動で展開します。',
-    saveFailed: 'このブラウザーに設定を保存できませんでした。',
   },
   de: {
     heading: 'Aktivitätszentrale',
@@ -62,7 +59,6 @@ export const LABELS = withKnobsLabels({
     expandByDefaultHint: 'Öffnet die Aktivitätszentrale beim Starten oder Neuladen direkt ausgeklappt.',
     autoExpandAttention: 'Bei Handlungsbedarf automatisch ausklappen',
     autoExpandAttentionHint: 'Klappt die Liste aus, sobald eine neue Freigabe oder Rückfrage eintrifft.',
-    saveFailed: 'Diese Einstellung konnte in diesem Browser nicht gespeichert werden.',
   },
   es: {
     heading: 'Centro de actividad',
@@ -77,7 +73,6 @@ export const LABELS = withKnobsLabels({
     expandByDefaultHint: 'Muestra el centro de actividad expandido al abrir o recargar DSH.',
     autoExpandAttention: 'Expandir ante elementos que requieren atención',
     autoExpandAttentionHint: 'Expande la lista cuando llega una nueva aprobación o solicitud pendiente.',
-    saveFailed: 'No se pudo guardar esta preferencia en este navegador.',
   },
   fr: {
     heading: 'Centre d’activité',
@@ -92,7 +87,6 @@ export const LABELS = withKnobsLabels({
     expandByDefaultHint: 'Ouvre le centre d’activité déplié lors du chargement ou de l’actualisation de DSH.',
     autoExpandAttention: 'Déplier quand une action est requise',
     autoExpandAttentionHint: 'Déplie la liste dès qu’une nouvelle approbation ou demande d’action arrive.',
-    saveFailed: 'Impossible d’enregistrer cette préférence dans ce navigateur.',
   },
   pt: {
     heading: 'Central de atividades',
@@ -107,7 +101,6 @@ export const LABELS = withKnobsLabels({
     expandByDefaultHint: 'Inicia a central de atividades expandida ao abrir ou recarregar o DSH.',
     autoExpandAttention: 'Expandir ao receber itens urgentes',
     autoExpandAttentionHint: 'Expande a lista quando chegar uma nova aprovação ou solicitação que exige ação.',
-    saveFailed: 'Não foi possível salvar esta preferência neste navegador.',
   },
   ru: {
     heading: 'Центр активности',
@@ -122,7 +115,6 @@ export const LABELS = withKnobsLabels({
     expandByDefaultHint: 'Открывать центр активности развёрнутым при запуске или обновлении DSH.',
     autoExpandAttention: 'Разворачивать, когда нужно ваше действие',
     autoExpandAttentionHint: 'Автоматически разворачивает список, когда приходит новый запрос на одобрение или другое действие.',
-    saveFailed: 'Не удалось сохранить эту настройку в текущем браузере.',
   },
 } as const)
 

@@ -49,6 +49,8 @@ function mount(t: TestContext) {
   const translate = (key: string) => key
   return {
     service, errors, HeaderPill, Dialog,
+    form: ctx.configForms.get('dsh-activity-hub'),
+    Settings: ctx.slots.require('plugins.bundle.config').component,
     /** Render the dialog alone, or beside the sidebar footer when `wide` is set. */
     render: (wide?: boolean) => act(async () => {
       root.render(h(Fragment, null, wide === undefined ? null : h(Footer, { wide, t: translate }), h(Dialog, { t: translate })))
@@ -167,8 +169,30 @@ for (const wide of [true, false]) {
   })
 }
 
+test('attention switches follow Host availability and report write failures without changing the local switches', async t => {
+  const { Settings, form, renderTree } = mount(t)
+  await renderTree(h(Settings, { view: 'page', t: (key: string) => key }))
+  const shared = find('[data-dsh-hub-auto-attention] [role="switch"]') as HTMLButtonElement
+  assert.equal(shared.disabled, true)
+  assert.equal((find('[data-dsh-hub-hide-empty] [role="switch"]') as HTMLButtonElement).disabled, false)
+  const value = { autoExpandAttention: false }
+  await act(async () => form.publish({ status: 'ready', value, base: value, revision: 2, writable: true }))
+  assert.equal(shared.getAttribute('aria-checked'), 'false')
+  form.setRejectWrites(true)
+  await act(async () => shared.click())
+  assert.equal(shared.getAttribute('aria-checked'), 'false')
+  assert.equal(find('[role="alert"]')?.textContent, 'saveFailed')
+  form.setRejectWrites(false)
+  await act(async () => shared.click())
+  assert.equal(shared.getAttribute('aria-checked'), 'true')
+  assert.ok(!find('[role="alert"]'))
+  await act(async () => form.setWritable(false))
+  assert.equal(shared.disabled, true)
+  assert.equal(dom.localStorage.getItem('dsh.activity-hub.auto-expand-attention.v1'), null)
+})
+
 test('info and active rows preserve manual collapse until a fresh attention request arrives', async t => {
-  const { service, render } = mount(t)
+  const { service, render, form } = mount(t)
   const items = feed([item])
   service.registerSource({ id: 'pages', items })
   await render(true)
@@ -178,7 +202,12 @@ test('info and active rows preserve manual collapse until a fresh attention requ
   assert.equal(heading.getAttribute('aria-expanded'), 'false')
   await items.update([{ ...item, urgency: 'active' }])
   assert.equal(heading.getAttribute('aria-expanded'), 'false')
+  const value = { autoExpandAttention: false }
+  await act(async () => form.publish({ status: 'ready', value, base: value, revision: 2 }))
   await items.update([{ ...item, urgency: 'attention' }])
+  await act(async () => form.replaceValue({ autoExpandAttention: true }))
+  assert.equal(heading.getAttribute('aria-expanded'), 'false')
+  await items.update([{ ...item, id: 'new', urgency: 'attention' }])
   assert.equal(heading.getAttribute('aria-expanded'), 'true')
 })
 

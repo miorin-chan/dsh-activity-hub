@@ -252,7 +252,8 @@ export function ActivityFooter({ hub, prefs, t, wide, initialExpanded, onExpande
   onExpandedChange: (expanded: boolean) => void
 }) {
   const projection = useSyncExternalStore(hub.projection.subscribe, hub.projection.getSnapshot)
-  const settings = useSyncExternalStore(prefs.subscribe, prefs.getSnapshot)
+  const settings = useSyncExternalStore(prefs.local.subscribe, prefs.local.getSnapshot)
+  const { autoExpandAttention } = useSyncExternalStore(prefs.profile.subscribe, prefs.profile.getSnapshot)
   const [expanded, setExpanded] = useState(initialExpanded)
   const [listClipped, setListClipped] = useState(false)
   const sectionRef = useRef<HTMLElement>(null)
@@ -271,14 +272,14 @@ export function ActivityFooter({ hub, prefs, t, wide, initialExpanded, onExpande
 
   const willAutoExpand = seenAttentionRef.current !== projection.attentionRevision
     && projection.attentionKeys.length > 0
-    && settings.autoExpandAttention
+    && autoExpandAttention
     && !projection.autoExpandSuppressed
 
   // Sync auto-expand state after a brand-new attention item arrives.
   useLayoutEffect(() => {
     if (seenAttentionRef.current === projection.attentionRevision) return
     seenAttentionRef.current = projection.attentionRevision
-    if (projection.attentionKeys.length && settings.autoExpandAttention && !projection.autoExpandSuppressed) {
+    if (projection.attentionKeys.length && autoExpandAttention && !projection.autoExpandSuppressed) {
       setExpanded(true)
       onExpandedChange(true)
     }
@@ -286,7 +287,7 @@ export function ActivityFooter({ hub, prefs, t, wide, initialExpanded, onExpande
     projection.attentionRevision,
     projection.attentionKeys.length,
     projection.autoExpandSuppressed,
-    settings.autoExpandAttention,
+    autoExpandAttention,
     onExpandedChange,
   ])
 
