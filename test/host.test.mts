@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { apply } from '../index.js'
+import { apply, Config } from '../index.js'
 import * as approvalRow from '../lib/approval.js'
 import * as jobsRow from '../lib/background-jobs.js'
 import { JOBS_PATH, parseActiveJobs } from '../lib/jobs.js'
@@ -179,6 +179,28 @@ async function readRows(reader: ReadableStreamDefaultReader<Uint8Array>) {
   assert.ok(rows)
   return rows
 }
+
+test('the hub exposes only the attention policy as a volatile setting', async () => {
+  const config = Config({})
+  assert.deepEqual(Object.keys(config), ['autoExpandAttention'])
+  assert.equal(config.autoExpandAttention.get(), true)
+  assert.equal(Config({ autoExpandAttention: false }).autoExpandAttention.get(), false)
+  assert.throws(() => Config({ autoExpandAttention: 1 }), /autoExpandAttention expected boolean/)
+
+  const host = createHostHarness()
+  apply(host.root as unknown as Parameters<typeof apply>[0])
+  let configured = false
+  host.root.provide('settings', {
+    configure(options: unknown) {
+      assert.deepEqual(options, { auto: false })
+      configured = true
+      return () => { configured = false }
+    },
+  })
+  assert.equal(configured, true)
+  await host.dispose()
+  assert.equal(configured, false)
+})
 
 test('subpath host entries omit top-level inject and bind cleanly before or after root apply', async () => {
   for (const mod of [jobsRow, approvalRow, questionRow]) {

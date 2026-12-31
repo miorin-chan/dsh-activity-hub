@@ -11,6 +11,8 @@ import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-client-connection'
 import type { JobId, JobView } from '@deepseek-ai/dsh-jobs'
 import type { SessionStore } from '@deepseek-ai/dsh-session'
+import type {} from '@deepseek-ai/dsh-settings'
+import z from '@deepseek-ai/schemastery'
 import { createLatestSseResponse, jsonResponse, registerFetchRoute } from '@miorin/dsh-http-bridge/host'
 import type {} from '../lib/approval.js'
 import type {} from '../lib/background-jobs.js'
@@ -21,6 +23,10 @@ import {
   SUBPLUGINS_PATH,
   type ActivityHubHostService,
 } from '../lib/subplugins.js'
+
+export const Config = z.object({
+  autoExpandAttention: z.boolean().default(true).volatile(),
+})
 
 // Client and Host both declare `sessions` on Cordis Context.
 type HostContext = Pick<Context, 'connection' | 'effect' | 'jobs'> & { sessions: SessionStore }
@@ -129,7 +135,11 @@ function mountJobsFeed(ctx: HostContext): () => void {
   }
 }
 
-export function apply(ctx: Pick<Context, 'inject' | 'provide'>): void {
+export function apply(ctx: Pick<Context, 'fiber' | 'inject' | 'provide'>): void {
+  ctx.inject(['settings'], (scope: Pick<Context, 'settings' | 'effect'>) => {
+    scope.effect(() => scope.settings.configure({ auto: false }, ctx.fiber))
+  })
+
   const registry = createHostSubpluginRegistry()
   ctx.provide('dshActivityHubHost', registry)
 
