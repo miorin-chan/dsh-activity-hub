@@ -63,9 +63,10 @@
   层或浮窗打开）为 `true` 时挂载订阅；声明 `'always'`（默认）的来源在侧栏收起时持续活跃以驱动窄轨徽标和窄屏快捷入口。
 - **专属浮层**：采集源可通过 `onActivate` 获知被点击的 `rowElement`、原始事件、`closePopover` 与 `focusHeading`，
   并通过 `renderOverlay` 在中控台的独立 ErrorBoundary 中渲染自定义弹窗，同时利用 `keepMounted` 阻止空态提前卸载浮层。
-- **偏好存储**：使用浏览器 `localStorage` 键 `dsh.activity-hub.hide-when-empty.v1`、
-  `dsh.activity-hub.default-expanded.v1` 与 `dsh.activity-hub.auto-expand-attention.v1`，
-  存储受限时自动回退默认值并在设置行内提示保存失败。
+- **偏好存储**。根行 `dsh-activity-hub` 通过 Cordis 的 `autoExpandAttention` 控制新待处理请求的自动展开。
+  [共享偏好包](../../../packages/dsh-client-preferences/README.zh.md)迁移旧键
+  `dsh.activity-hub.auto-expand-attention.v1`。
+  `dsh.activity-hub.hide-when-empty.v1` 与 `dsh.activity-hub.default-expanded.v1` 继续保存在当前客户端。
 
 ### 伴生呈现面扩展
 

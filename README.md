@@ -7,10 +7,10 @@ into one flat sidebar section (**Activity hub**) above Settings.
 
 ## Installation
 
-In a source checkout, run `pnpm install` to build `index.js` and `client.js`,
+For a fresh checkout, build the linked [preferences package](../../packages/dsh-client-preferences/README.md)
+with `pnpm --dir ../../packages/dsh-client-preferences install --frozen-lockfile`.
+Run `pnpm install --frozen-lockfile` here to build `index.js` and `client.js`,
 then open **Plugins → Add plugin** and select this directory.
-Prepare the shared overlay package with `pnpm --dir ../../packages/dsh-global-overlay install --frozen-lockfile`
-before installing here in a fresh checkout.
 
 ## Usage
 
@@ -33,8 +33,8 @@ before installing here in a fresh checkout.
 - The current page is highlighted.
   To open a supported row menu, right-click the row or focus it and press Shift+F10 or the Menu key.
   The same controls are available in the collapsed sidebar's popover.
-- Open the plugin detail page to configure **Hide when empty**, **Expand by default**,
-  and **Auto-expand on attention items**.
+- Set **Auto-expand on attention items** on the plugin detail page for all clients using the same DSH profile.
+  **Hide when empty** and **Expand by default** apply only to the current browser or desktop app.
 - When the sidebar collapses, on-demand sources such as background jobs disconnect.
   The rail keeps a button to reconnect even with **Hide when empty** enabled.
   If a source is loading or offline and there are no items to count, the rail shows only the icon.
