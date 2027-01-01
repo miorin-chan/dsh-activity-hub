@@ -90,8 +90,8 @@ importers:
         specifier: 0.1.1
         version: 0.1.1(react@19.3.1)
       '@miorin/dsh-client-preferences':
-        specifier: link:../../packages/dsh-client-preferences
-        version: link:../../packages/dsh-client-preferences
+        specifier: 0.1.1
+        version: 0.1.1
       '@miorin/dsh-global-overlay':
         specifier: 0.1.1
         version: 0.1.1(react@19.3.1)
@@ -1068,6 +1068,10 @@ packages:
     peerDependenciesMeta:
       react:
         optional: true
+
+  '@miorin/dsh-client-preferences@0.1.1':
+    resolution: {integrity: sha512-70NrHmzqRYcvrG2ovTemrkD0jox3R4XBLKU7m+v4KmQQo0OM2vgvy9YkGP+7xCQPDF7aNwvn5yYDd0G4d4B+PA==}
+    engines: {node: ^22.18.0 || >=24.11.0}
 
   '@miorin/dsh-global-overlay@0.1.1':
     resolution: {integrity: sha512-fjWVA+XOQCanVrYkZChyado+sO3PACDTpkoYiuwioNNdeUDzhswdW4mRe/4AlylsbxBaMTSNxXsZXtctuHAsEQ==}
@@ -2431,6 +2435,8 @@ snapshots:
   '@miorin/dsh-client-micro-ui@0.1.1(react@19.3.1)':
     optionalDependencies:
       react: 19.3.1
+
+  '@miorin/dsh-client-preferences@0.1.1': {}
 
   '@miorin/dsh-global-overlay@0.1.1(react@19.3.1)':
     optionalDependencies:
