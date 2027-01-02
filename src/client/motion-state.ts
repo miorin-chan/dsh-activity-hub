@@ -1,6 +1,6 @@
 /** Pure state reconciliation and capability checks for Activity hub motion. */
 
-import { prefersReducedMotion } from '@miorin/dsh-client-micro-ui/media'
+import { prefersReducedMotion } from '@miorin/workbench-ui/media'
 
 export const ROW_EXIT_MS = 230
 export const ROW_FLIP_MS = 240

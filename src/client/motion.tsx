@@ -1,4 +1,4 @@
-import { observeMediaQuery, REDUCED_MOTION_QUERY } from '@miorin/dsh-client-micro-ui/media'
+import { observeMediaQuery, REDUCED_MOTION_QUERY } from '@miorin/workbench-ui/media'
 import { Component, createRef, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { AriaRole, ReactNode, RefObject, TransitionEvent } from 'react'
 import {
